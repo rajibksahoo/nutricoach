@@ -96,6 +96,23 @@ be `fix/billing-correctness`, web `fix/billing-and-security-updates`.
 
 ---
 
+## WhatsApp templates and live chat (2026-12-22)
+
+be `feat/whatsapp-templates-and-live-chat`, web `feat/live-chat`, both on top of
+the billing branches above.
+
+- **WhatsApp** now goes out only as approved templates through WATI's v3 API
+  (`WhatsAppTemplate`, `WatiService`). The old free-text call could never have
+  worked: wrong request format, no country code, and refusals sent with HTTP 200
+  counted as success. Failed sends are now kept in `notification_logs`.
+- **Chat** refreshes itself every 5 seconds while the tab is visible, on both
+  sides. Polling, not SSE: no open connections to manage, and the inbox list is
+  now three queries instead of two per client.
+- **Open:** delivery receipts (WATI webhooks), and telling a coach about a new
+  message when the app is closed.
+
+---
+
 ## Quick Status (updated 2026-06-11 after full audit)
 
 | Area | Status |

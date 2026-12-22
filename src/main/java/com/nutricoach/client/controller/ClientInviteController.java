@@ -5,8 +5,8 @@ import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.common.response.ApiResponse;
 import com.nutricoach.common.security.SecurityUtils;
-import com.nutricoach.notifications.entity.NotificationLog;
 import com.nutricoach.notifications.service.NotificationService;
+import com.nutricoach.notifications.service.WhatsAppTemplate;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -17,6 +17,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -61,17 +62,9 @@ public class ClientInviteController {
                             + "Set PORTAL_URL and try again, or copy the link and send it yourself.");
         }
 
-        String phone = StringUtils.hasText(client.getWhatsappNumber())
-                ? client.getWhatsappNumber()
-                : client.getPhone();
-
-        String message = String.format(
-                "Hi %s! Your coach has set up your NutriCoach account. "
-                        + "Sign in at %s/portal/login using this mobile number to see your plans and log progress. - NutriCoach",
-                client.getName(), portalUrl.replaceAll("/+$", ""));
-
-        notificationService.sendWhatsApp(
-                coachId, client.getId(), phone, NotificationLog.Type.PORTAL_INVITE, message);
+        notificationService.sendWhatsApp(client, WhatsAppTemplate.PORTAL_INVITE, Map.of(
+                "name", client.getName(),
+                "link", portalUrl.replaceAll("/+$", "") + "/portal/login"));
 
         return ResponseEntity.ok(ApiResponse.ok("Invite sent", null));
     }

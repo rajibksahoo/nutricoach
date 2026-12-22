@@ -5,6 +5,7 @@ import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.notifications.entity.NotificationLog;
 import com.nutricoach.notifications.repository.NotificationLogRepository;
 import com.nutricoach.notifications.service.NotificationService;
+import com.nutricoach.notifications.service.WhatsAppTemplate;
 import com.nutricoach.progress.repository.CheckInRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 @Component
 @Slf4j
@@ -52,7 +54,7 @@ public class CheckInReminderScheduler {
 
                 Instant twentyFourHoursAgo = Instant.now().minusSeconds(24 * 60 * 60);
                 boolean alreadyReminded = notificationLogRepository
-                        .existsByCoachIdAndClientIdAndTypeAndCreatedAtAfter(
+                        .wasSentSince(
                                 client.getCoachId(),
                                 client.getId(),
                                 NotificationLog.Type.CHECK_IN_REMINDER,
@@ -62,20 +64,8 @@ public class CheckInReminderScheduler {
                     continue;
                 }
 
-                String phone = (client.getWhatsappNumber() != null && !client.getWhatsappNumber().isBlank())
-                        ? client.getWhatsappNumber()
-                        : client.getPhone();
-
-                String message = String.format(
-                        "Hi %s! Don't forget to log your check-in today. Your coach is tracking your progress. - NutriCoach",
-                        client.getName());
-
-                notificationService.sendWhatsApp(
-                        client.getCoachId(),
-                        client.getId(),
-                        phone,
-                        NotificationLog.Type.CHECK_IN_REMINDER,
-                        message);
+                notificationService.sendWhatsApp(client, WhatsAppTemplate.CHECK_IN_REMINDER,
+                        Map.of("name", client.getName()));
 
                 remindersSent++;
 
