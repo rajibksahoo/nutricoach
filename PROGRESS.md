@@ -89,8 +89,10 @@ be `fix/billing-correctness`, web `fix/billing-and-security-updates`.
 - **Invoices** are numbered globally from `invoice_counters` (changeset 032), and
   GST is split out of the amount charged. Razorpay plans must include GST, see
   GO-LIVE §1.4.
-- **Still open:** the pricing page says downgrades apply at the next renewal, but
-  a downgrade takes effect, and is charged, immediately.
+- **Downgrades** start when the paid period ends, as the pricing page says. The new
+  subscription is created with a future `start_at` (status `SCHEDULED`, changeset
+  033) and the old one stops renewing once it is authorised. Razorpay's "update
+  subscription" call was not an option: it refuses UPI and e-mandate.
 
 ---
 

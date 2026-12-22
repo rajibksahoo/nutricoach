@@ -149,10 +149,12 @@ Razorpay **secret** or the webhook secret here.
 
 ## 3. Infrastructure
 
-- **There is no CI/CD.** Neither repo has `.github/workflows`, and there is no
-  `Dockerfile`, `Procfile` or `vercel.json`. Deployment is manual today, and
-  nothing runs the test suites automatically. The backend and e2e suites only
-  run when someone runs them.
+- **CI runs on every push** (`.github/workflows/ci.yml` in both repos): backend
+  tests plus a boot of the production image, and the web build plus the e2e suite
+  against backend `master`. **Deployment is still manual.**
+- **Backend image:** `Dockerfile` at the backend root. It listens on `$PORT` and
+  answers `/actuator/health`, so Railway can use it as is. The web app needs no
+  image on Vercel.
 - **Observability is configured but unproven.** Sentry (both repos) and PostHog
   (web) are wired and inert until their keys are set. Nothing has ever reported
   a real event, so treat the first deploy as the test: throw one error and
@@ -161,8 +163,10 @@ Razorpay **secret** or the webhook secret here.
   browser `PUT` (program cover uploads) and `GET` (progress photos) from the
   frontend origin.
 - **Database** is Supabase Postgres. Liquibase runs on boot; changesets `013`,
-  `020` and `023` are seed data marked `context="local"` and — verified in
-  `db.changelog-master.xml` — will not run outside local dev.
+  `020` and `023` are demo data marked `context="local"`. Until 2026-12-22 no
+  context was configured, so they **would have run in production**; now
+  `application.yml` sets one and CI checks a fresh database has no clients. Any
+  database deployed to before then needs its demo coach and clients removed.
 
 ---
 

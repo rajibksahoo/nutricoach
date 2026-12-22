@@ -11,6 +11,7 @@ spring:
     show-sql: false
   liquibase:
     enabled: true
+    contexts: test                # no demo data
     drop-first: true              # Drop schema and re-apply all changesets — clean state every run
     change-log: classpath:db/changelog/db.changelog-master.xml
 

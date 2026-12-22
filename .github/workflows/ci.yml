@@ -1,0 +1,53 @@
+name: CI
+
+on: push
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: nutricoach_test_it
+          POSTGRES_USER: nutricoach
+          POSTGRES_PASSWORD: nutricoach
+        ports: ["5433:5432"] # the port application-test.yml expects
+        options: --health-cmd "pg_isready -U nutricoach" --health-interval 2s --health-retries 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: maven }
+      - run: mvn -B -ntp test
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: smoke
+          POSTGRES_USER: nutricoach
+          POSTGRES_PASSWORD: nutricoach
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U nutricoach" --health-interval 2s --health-retries 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t nutricoach .
+      - name: Boot with production settings
+        run: |
+          docker run -d --name app --network host --env-file .github/smoke.env nutricoach
+          curl -sf --retry 60 --retry-delay 1 --retry-all-errors localhost:9090/actuator/health \
+            || { docker logs app; exit 1; }
+      - name: Demo data stays out of production
+        env: { PGPASSWORD: nutricoach }
+        run: test "$(psql -h localhost -U nutricoach -d smoke -tAc 'select count(*) from clients')" = 0
