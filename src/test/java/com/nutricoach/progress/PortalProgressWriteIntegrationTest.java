@@ -122,15 +122,17 @@ class PortalProgressWriteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void submitCheckIn_missingMealPlanId_returns400() throws Exception {
+    void submitCheckIn_withoutMealPlan_returns201() throws Exception {
         mockMvc.perform(post("/api/v1/portal/check-ins")
                         .header("Authorization", "Bearer " + clientJwt)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "checkInDate", LocalDate.now().toString()
+                                "checkInDate", LocalDate.now().toString(),
+                                "adherencePercent", 90
                         ))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success").value(false));
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.adherencePercent").value(90))
+                .andExpect(jsonPath("$.data.mealPlanId").doesNotExist());
     }
 
     @Test

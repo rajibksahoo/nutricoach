@@ -42,9 +42,18 @@ public class ClientWorkoutController {
         return ResponseEntity.ok(ApiResponse.ok(portalWorkoutService.listUpcoming(clientId, coachId)));
     }
 
+    @GetMapping("/anytime")
+    @Operation(summary = "Get my anytime workouts",
+            description = "Workouts my coach assigned without a date. Each is dated today, so it can be completed today, and is open again tomorrow")
+    public ResponseEntity<ApiResponse<List<ClientScheduledWorkoutResponse>>> getAnytime() {
+        UUID clientId = securityUtils.getCurrentClientId();
+        UUID coachId  = securityUtils.getCurrentCoachIdFromToken();
+        return ResponseEntity.ok(ApiResponse.ok(portalWorkoutService.listAnytime(clientId, coachId)));
+    }
+
     @PostMapping("/complete")
     @Operation(summary = "Mark a scheduled workout as completed",
-            description = "Marks one of my derived upcoming/today workouts done. Idempotent — "
+            description = "Marks one of my upcoming or anytime workouts done. Idempotent — "
                     + "re-completing the same (workout, date) returns success without a duplicate row. "
                     + "Returns the workout with completed=true.")
     public ResponseEntity<ApiResponse<ClientScheduledWorkoutResponse>> complete(

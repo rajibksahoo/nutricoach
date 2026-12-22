@@ -35,6 +35,8 @@ public class WorkoutAssignmentService {
             ClientWorkoutAssignment existing = assignmentRepository
                     .findByClientIdAndWorkoutIdAndDeletedAtIsNull(clientId, workoutId).orElse(null);
             if (existing != null) {
+                // The client reads this note, so sending the workout again with a new one replaces it.
+                if (req.notes() != null && !req.notes().isBlank()) existing.setNotes(req.notes());
                 result.add(toAssignmentResponse(existing));
                 continue;
             }

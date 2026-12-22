@@ -30,8 +30,10 @@ public class CheckInService {
     public CheckInResponse create(UUID clientId, UUID coachId, CreateCheckInRequest req) {
         requireClientOwned(clientId, coachId);
 
-        mealPlanRepository.findByIdAndCoachIdAndDeletedAtIsNull(req.mealPlanId(), coachId)
-                .orElseThrow(() -> NutriCoachException.notFound("Meal plan not found"));
+        if (req.mealPlanId() != null) {
+            mealPlanRepository.findByIdAndCoachIdAndDeletedAtIsNull(req.mealPlanId(), coachId)
+                    .orElseThrow(() -> NutriCoachException.notFound("Meal plan not found"));
+        }
 
         if (checkInRepository.existsByClientIdAndCoachIdAndCheckInDateAndDeletedAtIsNull(clientId, coachId, req.checkInDate())) {
             throw NutriCoachException.conflict("A check-in already exists for this date");

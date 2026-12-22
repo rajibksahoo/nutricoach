@@ -6,11 +6,13 @@ import com.nutricoach.library.dto.SectionExerciseResponse;
 import com.nutricoach.library.dto.WorkoutResponse;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.library.entity.ClientProgramAssignment;
+import com.nutricoach.library.entity.ClientWorkoutAssignment;
 import com.nutricoach.library.entity.ClientWorkoutCompletion;
 import com.nutricoach.library.entity.ClientWorkoutSchedule;
 import com.nutricoach.library.entity.Program;
 import com.nutricoach.library.entity.ProgramDay;
 import com.nutricoach.library.repository.ClientProgramAssignmentRepository;
+import com.nutricoach.library.repository.ClientWorkoutAssignmentRepository;
 import com.nutricoach.library.repository.ClientWorkoutCompletionRepository;
 import com.nutricoach.library.repository.ClientWorkoutScheduleRepository;
 import com.nutricoach.library.repository.ProgramDayRepository;
@@ -30,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Derives a client's upcoming workouts (date + exercise preview) live from
@@ -44,6 +47,7 @@ public class PortalWorkoutService {
     private final ProgramDayRepository programDayRepository;
     private final ClientWorkoutCompletionRepository completionRepository;
     private final ClientWorkoutScheduleRepository scheduleRepository;
+    private final ClientWorkoutAssignmentRepository workoutAssignmentRepository;
     private final WorkoutService workoutService;
 
     /**
@@ -96,12 +100,7 @@ public class PortalWorkoutService {
         // Cache derived exercise lines per distinct workout to avoid re-fetching.
         Map<UUID, WorkoutResponse> workoutCache = new HashMap<>();
 
-        // Load all of this client's completions once (no N+1): key by workout+date.
-        Set<String> completedKeys = new HashSet<>();
-        for (ClientWorkoutCompletion c : completionRepository
-                .findByCoachIdAndClientIdAndDeletedAtIsNull(coachId, clientId)) {
-            completedKeys.add(completionKey(c.getWorkoutId(), c.getWorkoutDate()));
-        }
+        Set<String> completedKeys = completedKeys(clientId, coachId);
 
         List<ClientProgramAssignment> assignments = assignmentRepository
                 .findByCoachIdAndClientIdAndDeletedAtIsNullOrderByAssignedAtDesc(coachId, clientId);
@@ -146,14 +145,39 @@ public class PortalWorkoutService {
     }
 
     /**
+     * Workouts the coach assigned without a date. They stay available until the
+     * coach removes them, so each is dated today and is done again tomorrow.
+     * One that is already on today's schedule is left out.
+     */
+    @Transactional(readOnly = true)
+    public List<ClientScheduledWorkoutResponse> listAnytime(UUID clientId, UUID coachId) {
+        List<ClientWorkoutAssignment> assigned = workoutAssignmentRepository
+                .findByCoachIdAndClientIdAndDeletedAtIsNullOrderByAssignedAtDesc(coachId, clientId);
+        if (assigned.isEmpty()) return List.of();
+
+        LocalDate today = LocalDate.now(ZoneId.systemDefault());
+        Set<PlannedWorkout> plannedToday = plannedBetween(clientId, coachId, today, today);
+        Set<String> completedKeys = completedKeys(clientId, coachId);
+        List<ClientScheduledWorkoutResponse> out = new ArrayList<>();
+        for (ClientWorkoutAssignment a : assigned) {
+            if (plannedToday.contains(new PlannedWorkout(a.getWorkoutId(), today))) continue;
+            WorkoutResponse workout = loadWorkout(a.getWorkoutId(), coachId);
+            if (workout == null) continue; // workout deleted but still referenced
+            out.add(toResponse(today, null, workout, a.getNotes(), completedKeys));
+        }
+        return out;
+    }
+
+    /**
      * Marks one of the client's derived upcoming/today workouts as completed.
      * Idempotent: completing an already-completed (client, workout, date) is a
      * no-op that returns success. Rejects a (workoutId, date) that does not match
-     * a currently-scheduled workout so clients cannot write junk rows.
+     * a currently-scheduled or anytime workout so clients cannot write junk rows.
      */
     @Transactional
     public ClientScheduledWorkoutResponse complete(UUID clientId, UUID coachId, UUID workoutId, LocalDate date) {
-        ClientScheduledWorkoutResponse match = listUpcoming(clientId, coachId).stream()
+        ClientScheduledWorkoutResponse match = Stream
+                .concat(listUpcoming(clientId, coachId).stream(), listAnytime(clientId, coachId).stream())
                 .filter(w -> w.workoutId().equals(workoutId) && w.date().equals(date))
                 .findFirst()
                 .orElseThrow(() -> NutriCoachException.notFound(
@@ -189,6 +213,16 @@ public class PortalWorkoutService {
                 date, program != null ? program.getId() : null, program != null ? program.getName() : null,
                 workout.id(), workout.name(), lines.size(), lines,
                 completedKeys.contains(completionKey(workout.id(), date)), notes);
+    }
+
+    /** All of this client's completions in one query (no N+1), keyed by workout and date. */
+    private Set<String> completedKeys(UUID clientId, UUID coachId) {
+        Set<String> keys = new HashSet<>();
+        for (ClientWorkoutCompletion c : completionRepository
+                .findByCoachIdAndClientIdAndDeletedAtIsNull(coachId, clientId)) {
+            keys.add(completionKey(c.getWorkoutId(), c.getWorkoutDate()));
+        }
+        return keys;
     }
 
     private static String completionKey(UUID workoutId, LocalDate date) {

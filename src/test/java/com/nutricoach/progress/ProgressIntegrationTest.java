@@ -256,14 +256,15 @@ class ProgressIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void createCheckIn_missingMealPlanId_returns400() throws Exception {
+    void createCheckIn_withoutMealPlan_returns201() throws Exception {
         mockMvc.perform(post("/api/v1/clients/{id}/check-ins", client.getId())
                         .header("Authorization", "Bearer " + jwt)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "checkInDate", LocalDate.now().toString()
                         ))))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.mealPlanId").doesNotExist());
     }
 
     @Test

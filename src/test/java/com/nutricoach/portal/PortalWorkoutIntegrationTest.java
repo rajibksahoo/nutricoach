@@ -39,6 +39,7 @@ class PortalWorkoutIntegrationTest extends AbstractIntegrationTest {
     @Autowired ClientProgramAssignmentRepository assignmentRepository;
     @Autowired ClientWorkoutCompletionRepository completionRepository;
     @Autowired ClientWorkoutScheduleRepository scheduleRepository;
+    @Autowired ClientWorkoutAssignmentRepository workoutAssignmentRepository;
     @Autowired JwtService jwtService;
     @Autowired ObjectMapper objectMapper;
 
@@ -54,6 +55,8 @@ class PortalWorkoutIntegrationTest extends AbstractIntegrationTest {
             // Children before parents: completions reference workouts/clients.
             completionRepository.deleteAll(completionRepository.findAll().stream()
                     .filter(c -> c.getCoachId().equals(existing.getId())).toList());
+            workoutAssignmentRepository.deleteAll(workoutAssignmentRepository.findAll().stream()
+                    .filter(a -> a.getCoachId().equals(existing.getId())).toList());
             scheduleRepository.deleteAll(scheduleRepository.findAll().stream()
                     .filter(sc -> sc.getCoachId().equals(existing.getId())).toList());
             assignmentRepository.deleteAll(assignmentRepository.findAll().stream()
@@ -175,6 +178,86 @@ class PortalWorkoutIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].programName").value("Strength Base"));
+    }
+
+    // ── Anytime workouts (assigned without a date) ───────────────────────────
+
+    private ClientWorkoutAssignment assignAnytime(String notes) {
+        return workoutAssignmentRepository.save(ClientWorkoutAssignment.builder()
+                .coachId(coach.getId()).clientId(client.getId()).workoutId(workout.getId())
+                .assignedAt(Instant.now().minusSeconds(30 * 24 * 3600L)).notes(notes).build());
+    }
+
+    @Test
+    void anytimeWorkouts_areListedForToday_andCanBeCompleted() throws Exception {
+        assignAnytime("Twice a week is plenty");
+
+        mockMvc.perform(get("/api/v1/portal/workouts/anytime").header("Authorization", "Bearer " + clientJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].workoutName").value("Leg Day"))
+                .andExpect(jsonPath("$.data[0].date").value(LocalDate.now().toString()))
+                .andExpect(jsonPath("$.data[0].notes").value("Twice a week is plenty"))
+                .andExpect(jsonPath("$.data[0].exercises[0].name").value("Barbell Squat"))
+                .andExpect(jsonPath("$.data[0].completed").value(false));
+        // The dated list is unchanged.
+        mockMvc.perform(get("/api/v1/portal/workouts").header("Authorization", "Bearer " + clientJwt))
+                .andExpect(jsonPath("$.data.length()").value(0));
+
+        mockMvc.perform(post("/api/v1/portal/workouts/complete").header("Authorization", "Bearer " + clientJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(completeBody(workout.getId(), LocalDate.now())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.completed").value(true));
+        mockMvc.perform(get("/api/v1/portal/workouts/anytime").header("Authorization", "Bearer " + clientJwt))
+                .andExpect(jsonPath("$.data[0].completed").value(true));
+    }
+
+    @Test
+    void anytimeWorkouts_doneYesterday_areOpenAgainToday() throws Exception {
+        assignAnytime(null);
+        completionRepository.save(ClientWorkoutCompletion.builder()
+                .coachId(coach.getId()).clientId(client.getId()).workoutId(workout.getId())
+                .workoutDate(LocalDate.now().minusDays(1)).completedAt(Instant.now()).build());
+
+        mockMvc.perform(get("/api/v1/portal/workouts/anytime").header("Authorization", "Bearer " + clientJwt))
+                .andExpect(jsonPath("$.data[0].completed").value(false));
+    }
+
+    @Test
+    void anytimeWorkouts_skipOnesUnassignedOrAlreadyOnTodaysSchedule() throws Exception {
+        ClientWorkoutAssignment assigned = assignAnytime(null);
+        schedule(LocalDate.now(), null);
+        mockMvc.perform(get("/api/v1/portal/workouts/anytime").header("Authorization", "Bearer " + clientJwt))
+                .andExpect(jsonPath("$.data.length()").value(0));
+
+        scheduleRepository.deleteAll(scheduleRepository.findAll().stream()
+                .filter(s -> s.getCoachId().equals(coach.getId())).toList());
+        assigned.setDeletedAt(Instant.now());
+        workoutAssignmentRepository.save(assigned);
+        mockMvc.perform(get("/api/v1/portal/workouts/anytime").header("Authorization", "Bearer " + clientJwt))
+                .andExpect(jsonPath("$.data.length()").value(0));
+        mockMvc.perform(post("/api/v1/portal/workouts/complete").header("Authorization", "Bearer " + clientJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(completeBody(workout.getId(), LocalDate.now())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anytimeWorkouts_areInvisibleToAnotherClient() throws Exception {
+        assignAnytime(null);
+        Client other = clientRepository.save(Client.builder()
+                .coachId(coach.getId()).phone("9700050004").name("Other Client")
+                .status(Client.Status.ACTIVE).build());
+        String otherJwt = jwtService.generateClientToken(other.getPhone(), other.getId(), coach.getId());
+
+        mockMvc.perform(get("/api/v1/portal/workouts/anytime").header("Authorization", "Bearer " + otherJwt))
+                .andExpect(jsonPath("$.data.length()").value(0));
+        mockMvc.perform(post("/api/v1/portal/workouts/complete").header("Authorization", "Bearer " + otherJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(completeBody(workout.getId(), LocalDate.now())))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/portal/workouts/anytime")).andExpect(status().isUnauthorized());
     }
 
     @Test

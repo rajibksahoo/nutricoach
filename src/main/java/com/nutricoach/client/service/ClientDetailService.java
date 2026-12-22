@@ -81,10 +81,13 @@ public class ClientDetailService {
                           List<ClientWorkoutCompletion> completions,
                           LocalDate from, LocalDate to) {
         Set<PlannedWorkout> planned = portalWorkoutService.plannedBetween(clientId, coachId, from, to);
-        long done = completions.stream()
+        Set<PlannedWorkout> done = completions.stream()
                 .filter(c -> !c.getWorkoutDate().isBefore(from) && !c.getWorkoutDate().isAfter(to))
-                .count();
-        return new Window((int) done, planned.size());
+                .map(c -> new PlannedWorkout(c.getWorkoutId(), c.getWorkoutDate()))
+                .collect(Collectors.toSet());
+        // An anytime workout has no planned date, so doing one adds to both sides.
+        planned.addAll(done);
+        return new Window(done.size(), planned.size());
     }
 
     private LastWorkout lastWorkout(UUID coachId, List<ClientWorkoutCompletion> completions, LocalDate today) {
