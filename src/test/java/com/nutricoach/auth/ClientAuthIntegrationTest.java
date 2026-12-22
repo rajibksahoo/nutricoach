@@ -1,6 +1,6 @@
 package com.nutricoach.auth;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.nutricoach.AbstractIntegrationTest;
 import com.nutricoach.auth.repository.OtpRequestRepository;
 import com.nutricoach.client.entity.Client;

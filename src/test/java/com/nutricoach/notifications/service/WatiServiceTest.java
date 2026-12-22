@@ -1,7 +1,7 @@
 package com.nutricoach.notifications.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.nutricoach.common.config.WatiProperties;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.sun.net.httpserver.HttpServer;

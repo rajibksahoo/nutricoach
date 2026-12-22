@@ -30,8 +30,8 @@ spring:
 
   jackson:
     default-property-inclusion: non_null
-    serialization:
-      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-null-for-primitives: false   # a missing number means 0, as clients already expect
 
 server:
   port: ${PORT:8080}
@@ -104,9 +104,12 @@ management:
       show-details: when-authorized
 
 springdoc:
+  # A map of the whole API, open to anyone, so it is only on in the local profile.
   api-docs:
+    enabled: false
     path: /v3/api-docs
   swagger-ui:
+    enabled: false
     path: /swagger-ui.html
     operationsSorter: method
 
@@ -123,3 +126,8 @@ spring:
       on-profile: local
   liquibase:
     contexts: local
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

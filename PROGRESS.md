@@ -96,6 +96,22 @@ be `fix/billing-correctness`, web `fix/billing-and-security-updates`.
 
 ---
 
+## Spring Boot 4.2 (2026-12-22)
+
+be `chore/spring-boot-4`. 3.3 to 4.2.1, supported until December 2027 (3.5 and
+4.0 are already out of support or about to be). Brings Jackson 3 (`tools.jackson.*`
+imports), Hibernate 7, Spring Security 7, Sentry 8 and springdoc 3. The API
+contract is unchanged. Swagger is now on in the local profile only.
+
+## Client page and inbox controls (2026-12-22)
+
+web `feat/finish-client-and-inbox-actions`. Every control now works or is gone:
+Message, Assign, limitations, chart range, logging measurements, the Meal Plan tab,
+and the inbox's notes and updates. Dates use the local day everywhere (web), and
+the server runs on India time.
+
+---
+
 ## WhatsApp templates and live chat (2026-12-22)
 
 be `feat/whatsapp-templates-and-live-chat`, web `feat/live-chat`, both on top of

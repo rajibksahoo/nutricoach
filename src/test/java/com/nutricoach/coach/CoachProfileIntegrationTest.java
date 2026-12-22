@@ -1,6 +1,6 @@
 package com.nutricoach.coach;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.nutricoach.AbstractIntegrationTest;
 import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.coach.entity.Coach;
