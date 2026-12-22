@@ -66,18 +66,20 @@ deploy.**
   subscription activation; if it is wrong, payments succeed and nobody is
   activated
 - `RAZORPAY_PLAN_ID_STARTER` / `_PROFESSIONAL` / `_ENTERPRISE` — three plans must
-  actually exist in the Razorpay dashboard at ₹999 / ₹2,499 / ₹4,999
+  actually exist in the Razorpay dashboard, priced **including 18% GST**:
+  **₹1,178.82 / ₹2,948.82 / ₹5,898.82** (₹999 / ₹2,499 / ₹4,999 plus GST).
+  Razorpay charges exactly the plan price and nothing adds GST for you
 - Register the webhook URL in the Razorpay dashboard and point it at the
   deployed backend
 
-Prices live in `nutricoach-web/lib/plans.ts` and must match the Razorpay plans.
-Nothing checks this automatically.
+Pre-GST prices live in `nutricoach-web/lib/plans.ts` and `BillingService.PRICES`.
+If Razorpay charges anything other than that plus 18%, the backend logs an error
+("Check the plan's price") on the first payment, but still issues the invoice.
 
-### 1.5 The Android app points at a placeholder domain
+### 1.5 Android — not part of the launch
 
-`nutricoach-android/app/build.gradle.kts` sets the release `BASE_URL` to
-`https://api.nutricoach.example/`. Change it to the real API host before
-building a release APK, or the app silently fails against a domain you do not own.
+The app is parked (see `PROGRESS.md`). If it is ever revived, a release build
+refuses to run without `-PnutricoachApiUrl=https://your-api-host/`.
 
 ---
 
@@ -223,7 +225,6 @@ Eight dead nav entries is a lot for a product someone is paying ₹999+/month fo
    off (§1.3, §2)
 4. Deploy, then work through §4 — the four things nobody has seen work
 5. Decide what to do about §5 before inviting the first paying coach
-6. Point the Android release build at the real host (§1.5) if shipping the app
 
 Related: `PROGRESS.md` (feature history and open backlog), and P6 in that file,
 which tracks the §4 items.

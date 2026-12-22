@@ -13,6 +13,8 @@ public record BillingStatusResponse(
         Coach.SubscriptionTier tier,
         Coach.SubscriptionStatus status,
         Instant trialEndsAt,
+        /** False once a trial or paid period has ended: adding clients and AI return 402. */
+        boolean accessActive,
         ActiveSubscription activeSubscription,
         List<InvoiceSummary> invoices
 ) {

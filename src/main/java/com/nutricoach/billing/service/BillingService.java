@@ -15,9 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
 @Service
@@ -28,10 +28,13 @@ public class BillingService {
     private final SubscriptionRepository subscriptionRepository;
     private final InvoiceRepository invoiceRepository;
     private final RazorpayService razorpayService;
+    private final SubscriptionGate subscriptionGate;
 
     private static final int GST_RATE_PERCENT = 18;
 
-    // Prices in paise (INR × 100)
+    private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
+
+    // Prices in paise (INR × 100), before GST. The Razorpay plans must charge these plus 18%.
     private static final java.util.Map<Subscription.PlanTier, Integer> PRICES = java.util.Map.of(
             Subscription.PlanTier.STARTER,      99_900,
             Subscription.PlanTier.PROFESSIONAL, 249_900,
@@ -42,15 +45,8 @@ public class BillingService {
     public BillingStatusResponse subscribe(UUID coachId, Subscription.PlanTier tier) {
         Coach coach = requireCoach(coachId);
 
-        // Cancel any existing active subscription first
-        subscriptionRepository.findTopByCoachIdOrderByCreatedAtDesc(coachId)
-                .filter(s -> s.getStatus() == Subscription.Status.ACTIVE)
-                .ifPresent(existing -> {
-                    razorpayService.cancelSubscription(existing.getRazorpaySubscriptionId());
-                    existing.setStatus(Subscription.Status.CANCELLED);
-                    existing.setCancelledAt(Instant.now());
-                    subscriptionRepository.save(existing);
-                });
+        // Any plan already being paid for stays untouched until the new one activates
+        // (see handleSubscriptionActivated): the coach may still abandon checkout.
 
         // Create Razorpay customer (idempotent)
         String customerId = razorpayService.ensureCustomer(coach);
@@ -79,15 +75,18 @@ public class BillingService {
 
     @Transactional
     public BillingStatusResponse cancel(UUID coachId) {
-        Subscription sub = subscriptionRepository.findTopByCoachIdOrderByCreatedAtDesc(coachId)
-                .filter(s -> s.getStatus() == Subscription.Status.ACTIVE)
-                .orElseThrow(() -> NutriCoachException.badRequest("No active subscription to cancel"));
+        List<Subscription> active = subscriptionRepository.findByCoachIdAndStatusIn(
+                coachId, List.of(Subscription.Status.ACTIVE));
+        if (active.isEmpty()) {
+            throw NutriCoachException.badRequest("No active subscription to cancel");
+        }
+        Subscription sub = currentSubscription(coachId);
 
-        razorpayService.cancelSubscription(sub.getRazorpaySubscriptionId());
-
-        sub.setStatus(Subscription.Status.CANCELLED);
-        sub.setCancelledAt(Instant.now());
-        subscriptionRepository.save(sub);
+        // Normally one, but all of them: "cancel" must never leave something billing.
+        for (Subscription s : active) {
+            razorpayService.cancelSubscription(s.getRazorpaySubscriptionId());
+            markCancelled(s);
+        }
 
         Coach coach = requireCoach(coachId);
         coach.setSubscriptionStatus(Coach.SubscriptionStatus.CANCELLED);
@@ -99,7 +98,7 @@ public class BillingService {
     @Transactional(readOnly = true)
     public BillingStatusResponse getStatus(UUID coachId) {
         Coach coach = requireCoach(coachId);
-        Subscription sub = subscriptionRepository.findTopByCoachIdOrderByCreatedAtDesc(coachId).orElse(null);
+        Subscription sub = currentSubscription(coachId);
         return buildStatus(coach, sub, null);
     }
 
@@ -108,10 +107,14 @@ public class BillingService {
     @Transactional
     public void handleSubscriptionActivated(String razorpaySubId, String planId, Instant periodStart, Instant periodEnd) {
         subscriptionRepository.findByRazorpaySubscriptionId(razorpaySubId).ifPresent(sub -> {
+            if (sub.getStatus() == Subscription.Status.CANCELLED) {
+                log.warn("Ignoring late activation of cancelled subscription {}", razorpaySubId);
+                return;
+            }
             sub.setStatus(Subscription.Status.ACTIVE);
-            sub.setCurrentPeriodStart(periodStart);
-            sub.setCurrentPeriodEnd(periodEnd);
+            applyPeriod(sub, periodStart, periodEnd);
             subscriptionRepository.save(sub);
+            retireOtherSubscriptions(sub);
 
             coachRepository.findById(sub.getCoachId()).ifPresent(coach -> {
                 coach.setSubscriptionTier(toCoachTier(sub.getPlanTier()));
@@ -123,14 +126,26 @@ public class BillingService {
     }
 
     @Transactional
-    public void handlePaymentCaptured(String razorpayPaymentId, String razorpaySubId, int amountPaise) {
+    public void handlePaymentCaptured(String razorpayPaymentId, String razorpaySubId, int amountPaise,
+                                      Instant periodStart, Instant periodEnd) {
         // Idempotency: skip if already processed
         if (invoiceRepository.findByRazorpayPaymentId(razorpayPaymentId).isPresent()) return;
 
         subscriptionRepository.findByRazorpaySubscriptionId(razorpaySubId).ifPresent(sub -> {
-            int gstPaise = amountPaise * GST_RATE_PERCENT / 100;
-            long count = invoiceRepository.countByCoachId(sub.getCoachId()) + 1;
-            String invoiceNumber = "NC-" + LocalDate.now().getYear() + "-" + String.format("%04d", count);
+            // A renewal's charge carries the new period; without it a coach who cancels
+            // later would be judged against the first month they ever paid for.
+            applyPeriod(sub, periodStart, periodEnd);
+            subscriptionRepository.save(sub);
+
+            int gstPaise = gstIncludedIn(amountPaise);
+            if (amountPaise - gstPaise != sub.getAmountPaise()) {
+                log.error("Razorpay charged {} paise for {}, expected {} plus {}% GST. Check the plan's price.",
+                        amountPaise, sub.getPlanTier(), sub.getAmountPaise(), GST_RATE_PERCENT);
+            }
+
+            LocalDate today = LocalDate.now(IST);
+            String invoiceNumber = "NC-%d-%04d".formatted(
+                    today.getYear(), invoiceRepository.nextInvoiceNumber(today.getYear()));
 
             invoiceRepository.save(Invoice.builder()
                     .coachId(sub.getCoachId())
@@ -140,7 +155,7 @@ public class BillingService {
                     .amountPaise(amountPaise)
                     .gstAmountPaise(gstPaise)
                     .status(Invoice.Status.PAID)
-                    .invoiceDate(LocalDate.now())
+                    .invoiceDate(today)
                     .build());
 
             log.info("Invoice {} created for coach {} — ₹{}", invoiceNumber, sub.getCoachId(), amountPaise / 100);
@@ -150,9 +165,8 @@ public class BillingService {
     @Transactional
     public void handleSubscriptionCancelled(String razorpaySubId) {
         subscriptionRepository.findByRazorpaySubscriptionId(razorpaySubId).ifPresent(sub -> {
-            sub.setStatus(Subscription.Status.CANCELLED);
-            sub.setCancelledAt(Instant.now());
-            subscriptionRepository.save(sub);
+            markCancelled(sub);
+            if (hasActiveSubscription(sub.getCoachId())) return; // an old plan ending after a plan change
 
             coachRepository.findById(sub.getCoachId()).ifPresent(coach -> {
                 coach.setSubscriptionStatus(Coach.SubscriptionStatus.CANCELLED);
@@ -164,8 +178,10 @@ public class BillingService {
     @Transactional
     public void handleSubscriptionHalted(String razorpaySubId) {
         subscriptionRepository.findByRazorpaySubscriptionId(razorpaySubId).ifPresent(sub -> {
+            if (sub.getStatus() == Subscription.Status.CANCELLED) return;
             sub.setStatus(Subscription.Status.PAST_DUE);
             subscriptionRepository.save(sub);
+            if (hasActiveSubscription(sub.getCoachId())) return;
 
             coachRepository.findById(sub.getCoachId()).ifPresent(coach -> {
                 coach.setSubscriptionStatus(Coach.SubscriptionStatus.PAST_DUE);
@@ -175,6 +191,58 @@ public class BillingService {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    /**
+     * The subscription that describes the coach right now: the one being paid for,
+     * else the last one that was. An unpaid checkout only counts if there is nothing else.
+     */
+    private Subscription currentSubscription(UUID coachId) {
+        List<Subscription> newestFirst = subscriptionRepository.findByCoachIdOrderByCreatedAtDesc(coachId);
+        return newestFirst.stream().filter(s -> s.getStatus() == Subscription.Status.ACTIVE).findFirst()
+                .or(() -> newestFirst.stream().filter(s -> s.getStatus() != Subscription.Status.TRIAL).findFirst())
+                .or(() -> newestFirst.stream().findFirst())
+                .orElse(null);
+    }
+
+    /** The new plan is paid for, so stop the one it replaces from renewing. */
+    private void retireOtherSubscriptions(Subscription paid) {
+        subscriptionRepository.findByCoachIdAndStatusIn(paid.getCoachId(),
+                        List.of(Subscription.Status.ACTIVE, Subscription.Status.PAST_DUE)).stream()
+                .filter(other -> !other.getId().equals(paid.getId()))
+                .forEach(other -> {
+                    try {
+                        razorpayService.cancelSubscription(other.getRazorpaySubscriptionId());
+                        markCancelled(other);
+                    } catch (RuntimeException e) {
+                        // The coach has paid, so activation must not fail with this. Leaving the
+                        // old row as it is keeps it visible and lets the coach's Cancel reach it.
+                        log.error("Subscription {} was replaced by {} but could not be cancelled; "
+                                        + "cancel it in Razorpay or the coach is billed twice",
+                                other.getRazorpaySubscriptionId(), paid.getRazorpaySubscriptionId(), e);
+                    }
+                });
+    }
+
+    private boolean hasActiveSubscription(UUID coachId) {
+        return !subscriptionRepository.findByCoachIdAndStatusIn(
+                coachId, List.of(Subscription.Status.ACTIVE)).isEmpty();
+    }
+
+    private void markCancelled(Subscription sub) {
+        sub.setStatus(Subscription.Status.CANCELLED);
+        if (sub.getCancelledAt() == null) sub.setCancelledAt(Instant.now());
+        subscriptionRepository.save(sub);
+    }
+
+    private static void applyPeriod(Subscription sub, Instant start, Instant end) {
+        if (start != null) sub.setCurrentPeriodStart(start);
+        if (end != null) sub.setCurrentPeriodEnd(end);
+    }
+
+    /** Razorpay charges the GST-inclusive price, so the tax is a share of it, not an addition to it. */
+    private static int gstIncludedIn(int grossPaise) {
+        return (int) Math.round((double) grossPaise * GST_RATE_PERCENT / (100 + GST_RATE_PERCENT));
+    }
 
     private BillingStatusResponse buildStatus(Coach coach, Subscription sub, String checkoutUrl) {
         BillingStatusResponse.ActiveSubscription activeSub = sub == null ? null :
@@ -194,7 +262,7 @@ public class BillingService {
 
         return new BillingStatusResponse(
                 coach.getSubscriptionTier(), coach.getSubscriptionStatus(),
-                coach.getTrialEndsAt(), activeSub, invoices);
+                coach.getTrialEndsAt(), subscriptionGate.hasAccess(coach), activeSub, invoices);
     }
 
     private Coach requireCoach(UUID coachId) {

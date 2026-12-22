@@ -78,4 +78,7 @@
     <!-- WhatsApp ping when a coach sends an in-app message -->
     <include file="db/changelog/changes/031-notification-type-new-message.xml"/>
 
+    <!-- Globally consecutive invoice numbers -->
+    <include file="db/changelog/changes/032-create-invoice-counters.xml"/>
+
 </databaseChangeLog>
