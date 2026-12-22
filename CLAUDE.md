@@ -93,7 +93,7 @@ com.nutricoach
 ├── auth          — OTP login, JWT issuance (coach + client portal auth)
 ├── coach         — Coach profile, onboarding, dashboard analytics
 ├── client        — Client management (multi-tenant), client portal
-├── plans         — Meal plan library (plan with no client) + per-client plans, built-in and coach-owned foods, plan sharing
+├── plans         — Meal plan library (plan with no client) + per-client plans, built-in and coach-owned foods, meals (a food_items row with is_meal, ingredients and a recipe), plan sharing
 ├── library       — Exercises, workouts, sections, programs, templates, assignments/scheduling
 ├── messaging     — Coach ↔ client conversations (inbox)
 ├── ai            — GPT-4o meal plan generation (async job pattern)

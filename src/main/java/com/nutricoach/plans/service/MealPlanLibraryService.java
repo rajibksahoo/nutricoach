@@ -4,6 +4,7 @@ import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.plans.dto.LibraryMealPlanResponse;
+import com.nutricoach.plans.dto.MealIngredientRequest;
 import com.nutricoach.plans.dto.MealPlanSummaryResponse;
 import com.nutricoach.plans.dto.SaveMealPlanRequest;
 import com.nutricoach.plans.entity.*;
@@ -20,6 +21,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Reusable meal plans, and the whole-plan operations behind the planner: save, copy
@@ -31,6 +33,7 @@ import java.util.stream.Collectors;
 public class MealPlanLibraryService {
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final BigDecimal MAX_GRAMS = BigDecimal.valueOf(5000);
     private static final int NAME_MAX = 150;
 
     private final MealPlanRepository mealPlanRepository;
@@ -40,6 +43,7 @@ public class MealPlanLibraryService {
     private final FoodItemRepository foodItemRepository;
     private final ClientRepository clientRepository;
     private final MealPlanService mealPlanService;
+    private final MealLibraryService mealLibraryService;
     private final MealPlanMapper mealPlanMapper;
 
     @Transactional(readOnly = true)
@@ -91,6 +95,8 @@ public class MealPlanLibraryService {
             }
         }
         Map<UUID, FoodItem> foods = loadFoods(req, coachId);
+        Map<UUID, MealIngredients> libraryMeals = mealLibraryService.ingredientsOf(
+                foods.values().stream().filter(FoodItem::isMeal).map(FoodItem::getId).toList(), coachId);
 
         mealItemRepository.deleteByPlanId(planId);
         mealRepository.deleteByPlanId(planId);
@@ -109,7 +115,7 @@ public class MealPlanLibraryService {
                 for (int i = 0; i < savedMeals.size(); i++) {
                     int order = 0;
                     for (SaveMealPlanRequest.Item item : day.meals().get(i).items()) {
-                        dayItems.add(toItem(item, savedMeals.get(i).getId(), order++, foods));
+                        dayItems.add(toItem(item, savedMeals.get(i).getId(), order++, foods, libraryMeals));
                     }
                 }
                 mealItemRepository.saveAll(dayItems);
@@ -188,7 +194,7 @@ public class MealPlanLibraryService {
                         .mealId(newMealIds.get(i.getMealId())).foodItemId(i.getFoodItemId()).customName(i.getCustomName())
                         .quantityGrams(i.getQuantityGrams()).quantityUnit(i.getQuantityUnit())
                         .servingQuantity(i.getServingQuantity()).servingUnit(i.getServingUnit())
-                        .sequenceOrder(i.getSequenceOrder())
+                        .sequenceOrder(i.getSequenceOrder()).ingredients(i.getIngredients())
                         .calories(i.getCalories()).proteinG(i.getProteinG()).carbsG(i.getCarbsG()).fatG(i.getFatG())
                         .build())
                 .toList());
@@ -197,7 +203,9 @@ public class MealPlanLibraryService {
 
     private Map<UUID, FoodItem> loadFoods(SaveMealPlanRequest req, UUID coachId) {
         Set<UUID> ids = req.days().stream().flatMap(d -> d.meals().stream()).flatMap(m -> m.items().stream())
-                .map(SaveMealPlanRequest.Item::foodItemId).filter(Objects::nonNull).collect(Collectors.toSet());
+                .flatMap(i -> Stream.concat(Stream.of(i).map(SaveMealPlanRequest.Item::foodItemId),
+                        i.ingredients() == null ? Stream.of() : i.ingredients().stream().map(MealIngredientRequest::foodItemId)))
+                .filter(Objects::nonNull).collect(Collectors.toSet());
         if (ids.isEmpty()) return Map.of();
         Map<UUID, FoodItem> foods = foodItemRepository.findUsableInPlans(ids, coachId).stream()
                 .collect(Collectors.toMap(FoodItem::getId, Function.identity()));
@@ -205,7 +213,8 @@ public class MealPlanLibraryService {
         return foods;
     }
 
-    private MealItem toItem(SaveMealPlanRequest.Item item, UUID mealId, int order, Map<UUID, FoodItem> foods) {
+    private MealItem toItem(SaveMealPlanRequest.Item item, UUID mealId, int order, Map<UUID, FoodItem> foods,
+                            Map<UUID, MealIngredients> libraryMeals) {
         boolean hasServing = item.servingQuantity() != null && StringUtils.hasText(item.servingUnit());
         MealItem.MealItemBuilder b = MealItem.builder()
                 .mealId(mealId).sequenceOrder(order).quantityGrams(item.quantityGrams()).quantityUnit("g")
@@ -220,6 +229,24 @@ public class MealPlanLibraryService {
                     .proteinG(item.proteinG()).carbsG(item.carbsG()).fatG(item.fatG()).build();
         }
         FoodItem food = foods.get(item.foodItemId());
+        if (food.isMeal()) {
+            if (item.servingQuantity() == null) throw NutriCoachException.badRequest("Say how many servings of " + food.getName());
+            MealIngredients one = item.ingredients() != null
+                    ? MealIngredients.of(item.ingredients(), foods) : libraryMeals.get(food.getId());
+            BigDecimal servings = item.servingQuantity();
+            BigDecimal grams = one.grams().multiply(servings);
+            if (grams.compareTo(MAX_GRAMS) > 0) {
+                throw NutriCoachException.badRequest("That is too much " + food.getName() + ". Check the quantities.");
+            }
+            return b.foodItemId(food.getId()).ingredients(one.toDto())
+                    .quantityGrams(grams.setScale(2, RoundingMode.HALF_UP)).servingQuantity(servings)
+                    .servingUnit(StringUtils.hasText(item.servingUnit()) ? item.servingUnit().trim() : food.getServingUnit())
+                    .calories(one.total(FoodItem::getCaloriesPer100g).multiply(servings).setScale(0, RoundingMode.HALF_UP).intValue())
+                    .proteinG(times(one.total(FoodItem::getProteinPer100g), servings))
+                    .carbsG(times(one.total(FoodItem::getCarbsPer100g), servings))
+                    .fatG(times(one.total(FoodItem::getFatPer100g), servings)).build();
+        }
+        if (item.ingredients() != null) throw NutriCoachException.badRequest("Only a meal has ingredients");
         BigDecimal factor = item.quantityGrams().divide(HUNDRED, 4, RoundingMode.HALF_UP);
         return b.foodItemId(food.getId())
                 .calories(food.getCaloriesPer100g().multiply(factor).setScale(0, RoundingMode.HALF_UP).intValue())
@@ -243,6 +270,10 @@ public class MealPlanLibraryService {
             throw NutriCoachException.badRequest("That is far too much food for one day. Check the quantities.");
         }
         return sum;
+    }
+
+    private static BigDecimal times(BigDecimal perServing, BigDecimal servings) {
+        return perServing.multiply(servings).setScale(2, RoundingMode.HALF_UP);
     }
 
     private static BigDecimal scale(BigDecimal per100g, BigDecimal factor) {

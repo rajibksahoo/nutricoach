@@ -61,6 +61,10 @@ public record SaveMealPlanRequest(
      * Names a food with {@code foodItemId}, or carries its own {@code customName} and
      * macros. Macros sent alongside a {@code foodItemId} are ignored: they are worked
      * out from the food.
+     *
+     * <p>When the food is a meal, {@code servingQuantity} says how many servings and
+     * {@code ingredients} what one serving holds. Leave {@code ingredients} out to use
+     * the library's version.
      */
     public record Item(
             UUID foodItemId,
@@ -83,6 +87,9 @@ public record SaveMealPlanRequest(
             @PositiveOrZero @Max(value = 50000, message = "Calories are too high") Integer calories,
             @PositiveOrZero @DecimalMax(value = "5000", message = "Protein is too high") BigDecimal proteinG,
             @PositiveOrZero @DecimalMax(value = "5000", message = "Carbs are too high") BigDecimal carbsG,
-            @PositiveOrZero @DecimalMax(value = "5000", message = "Fat is too high") BigDecimal fatG
+            @PositiveOrZero @DecimalMax(value = "5000", message = "Fat is too high") BigDecimal fatG,
+
+            @Size(min = 1, max = 30, message = "A meal has 1 to 30 ingredients")
+            List<@NotNull @Valid MealIngredientRequest> ingredients
     ) {}
 }

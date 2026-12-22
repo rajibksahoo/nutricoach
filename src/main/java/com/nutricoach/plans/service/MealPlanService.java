@@ -14,10 +14,12 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -245,7 +247,7 @@ public class MealPlanService {
         MealItem saved = mealItemRepository.save(item);
         recalculateDayTotals(dayId);
 
-        return toItemResponse(saved, food.getName());
+        return toItemResponse(saved, food);
     }
 
     @Transactional
@@ -294,13 +296,13 @@ public class MealPlanService {
                 .collect(Collectors.groupingBy(MealItem::getMealId));
         List<UUID> foodIds = allItems.stream().map(MealItem::getFoodItemId)
                 .filter(Objects::nonNull).distinct().toList();
-        Map<UUID, String> foodNames = foodItemRepository.findAllById(foodIds).stream()
-                .collect(Collectors.toMap(FoodItem::getId, FoodItem::getName));
+        Map<UUID, FoodItem> foods = foodItemRepository.findAllById(foodIds).stream()
+                .collect(Collectors.toMap(FoodItem::getId, Function.identity()));
 
         List<MealResponse> mealResponses = meals.stream().map(meal -> {
             List<MealItem> mealItems = itemsByMealId.getOrDefault(meal.getId(), List.of());
             List<MealItemResponse> itemResponses = mealItems.stream()
-                    .map(item -> toItemResponse(item, foodNames.getOrDefault(item.getFoodItemId(), "Unknown")))
+                    .map(item -> toItemResponse(item, foods.get(item.getFoodItemId())))
                     .toList();
             return toMealResponse(meal, itemResponses);
         }).toList();
@@ -311,12 +313,12 @@ public class MealPlanService {
     }
 
     private MealResponse buildMealResponseFromEntities(Meal meal, List<MealItem> items) {
-        List<UUID> foodIds = items.stream().map(MealItem::getFoodItemId).distinct().toList();
-        Map<UUID, String> foodNames = foodIds.isEmpty() ? Map.of() :
+        List<UUID> foodIds = items.stream().map(MealItem::getFoodItemId).filter(Objects::nonNull).distinct().toList();
+        Map<UUID, FoodItem> foods = foodIds.isEmpty() ? new HashMap<>() :
                 foodItemRepository.findAllById(foodIds).stream()
-                        .collect(Collectors.toMap(FoodItem::getId, FoodItem::getName));
+                        .collect(Collectors.toMap(FoodItem::getId, Function.identity()));
         List<MealItemResponse> itemResponses = items.stream()
-                .map(i -> toItemResponse(i, foodNames.getOrDefault(i.getFoodItemId(), "Unknown")))
+                .map(i -> toItemResponse(i, foods.get(i.getFoodItemId())))
                 .toList();
         return toMealResponse(meal, itemResponses);
     }
@@ -326,16 +328,14 @@ public class MealPlanService {
                 meal.getTimeOfDay(), meal.getSequenceOrder(), itemResponses);
     }
 
-    /**
-     * @param curatedName the food_items name, ignored when the item names its own
-     *                    food (in which case {@code customName} is authoritative)
-     */
-    private MealItemResponse toItemResponse(MealItem item, String curatedName) {
+    /** @param food null when the item names its own food, in which case {@code customName} is authoritative */
+    private MealItemResponse toItemResponse(MealItem item, FoodItem food) {
         boolean custom = item.getFoodItemId() == null;
-        String name = custom ? item.getCustomName() : curatedName;
+        String name = custom ? item.getCustomName() : food != null ? food.getName() : "Unknown";
         return new MealItemResponse(item.getId(), item.getFoodItemId(), name, custom,
                 item.getQuantityGrams(), item.getQuantityUnit(), item.getServingQuantity(), item.getServingUnit(),
-                item.getCalories(), item.getProteinG(), item.getCarbsG(), item.getFatG());
+                item.getCalories(), item.getProteinG(), item.getCarbsG(), item.getFatG(),
+                item.getIngredients(), food != null ? food.getRecipe() : null);
     }
 
     private BigDecimal nvl(BigDecimal v) { return v != null ? v : BigDecimal.ZERO; }

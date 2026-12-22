@@ -21,6 +21,7 @@ public class FoodItemService {
 
     private final FoodItemRepository foodItemRepository;
     private final FoodItemMapper foodItemMapper;
+    private final MealLibraryService mealLibraryService;
 
     @Transactional(readOnly = true)
     public List<FoodItemResponse> search(UUID coachId, String query, FoodItem.CuisineType cuisine, FoodItem.Category category) {
@@ -47,7 +48,9 @@ public class FoodItemService {
     /** Plans already saved with this food keep their numbers until they are next saved. */
     @Transactional
     public FoodItemResponse update(UUID id, UUID coachId, SaveFoodItemRequest req) {
-        return apply(requireOwn(id, coachId), req);
+        FoodItemResponse updated = apply(requireOwn(id, coachId), req);
+        mealLibraryService.recalculateMealsUsing(id, coachId);
+        return updated;
     }
 
     @Transactional
@@ -59,7 +62,7 @@ public class FoodItemService {
 
     private FoodItemResponse apply(FoodItem food, SaveFoodItemRequest req) {
         String name = req.name().trim();
-        boolean taken = foodItemRepository.findByCoachIdAndNameIgnoreCaseAndDeletedAtIsNull(food.getCoachId(), name)
+        boolean taken = foodItemRepository.findByCoachIdAndMealFalseAndNameIgnoreCaseAndDeletedAtIsNull(food.getCoachId(), name)
                 .stream().anyMatch(f -> !f.getId().equals(food.getId()));
         if (taken) throw NutriCoachException.conflict("You already have a food called \"" + name + "\"");
 
@@ -76,7 +79,7 @@ public class FoodItemService {
 
     /** Built-in foods are shared by every coach, so they count as not found here. */
     private FoodItem requireOwn(UUID id, UUID coachId) {
-        return foodItemRepository.findByIdAndCoachIdAndDeletedAtIsNull(id, coachId)
+        return foodItemRepository.findByIdAndCoachIdAndDeletedAtIsNull(id, coachId).filter(f -> !f.isMeal())
                 .orElseThrow(() -> NutriCoachException.notFound("Food item not found"));
     }
 }

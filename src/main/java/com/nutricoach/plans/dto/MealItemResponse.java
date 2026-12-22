@@ -1,6 +1,7 @@
 package com.nutricoach.plans.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 public record MealItemResponse(
@@ -17,5 +18,9 @@ public record MealItemResponse(
         Integer calories,
         BigDecimal proteinG,
         BigDecimal carbsG,
-        BigDecimal fatG
+        BigDecimal fatG,
+        /** One serving of a meal, as this plan uses it. Null for a plain food. */
+        List<MealIngredient> ingredients,
+        /** How to make a meal, one step per line. */
+        String recipe
 ) {}

@@ -1,10 +1,14 @@
 package com.nutricoach.plans.entity;
 
+import com.nutricoach.plans.dto.MealIngredient;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import com.nutricoach.common.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -40,6 +44,11 @@ public class MealItem extends BaseEntity {
 
     @Column(name = "serving_unit", length = 30)
     private String servingUnit;
+
+    /** Set when the food is a meal: one serving of it as this plan uses it, which may differ from the library. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column
+    private List<MealIngredient> ingredients;
 
     @Builder.Default
     @Column(name = "sequence_order", nullable = false)

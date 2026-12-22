@@ -69,6 +69,15 @@ public class FoodItem extends BaseEntity {
     @Column(name = "serving_grams", precision = 7, scale = 2)
     private BigDecimal servingGrams;
 
+    /** A whole dish made of other foods; see {@link MealIngredientRow}. Its macros come from them. */
+    @Builder.Default
+    @Column(name = "is_meal", nullable = false)
+    private boolean meal = false;
+
+    /** How to make a meal, one step per line. Null for plain foods. */
+    @Column(columnDefinition = "text")
+    private String recipe;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -80,5 +89,5 @@ public class FoodItem extends BaseEntity {
         GRAIN, PROTEIN, VEGETABLE, FRUIT, DAIRY, FAT, BEVERAGE, SPICE, OTHER
     }
 
-    public enum Source { IFCT, CUSTOM }
+    public enum Source { IFCT, USDA, CUSTOM }
 }

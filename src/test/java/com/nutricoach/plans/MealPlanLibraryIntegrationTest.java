@@ -360,6 +360,7 @@ class MealPlanLibraryIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("DELETE FROM meal_plan_days WHERE meal_plan_id IN " + plans, coachId);
         jdbc.update("UPDATE meal_plans SET source_plan_id = NULL WHERE coach_id = ?", coachId);
         jdbc.update("DELETE FROM meal_plans WHERE coach_id = ?", coachId);
+        jdbc.update("DELETE FROM food_item_ingredients WHERE meal_id IN (SELECT id FROM food_items WHERE coach_id = ?)", coachId);
         jdbc.update("DELETE FROM food_items WHERE coach_id = ?", coachId);
         jdbc.update("DELETE FROM clients WHERE coach_id = ?", coachId);
         jdbc.update("DELETE FROM coaches WHERE id = ?", coachId);
