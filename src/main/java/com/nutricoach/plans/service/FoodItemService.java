@@ -24,7 +24,7 @@ public class FoodItemService {
 
     @Transactional(readOnly = true)
     public List<FoodItemResponse> search(UUID coachId, String query, FoodItem.CuisineType cuisine, FoodItem.Category category) {
-        String q = StringUtils.hasText(query) ? query.trim() : null;
+        String q = StringUtils.hasText(query) ? query.trim() : "";
         return foodItemRepository.search(coachId, q, cuisine, category)
                 .stream()
                 .map(foodItemMapper::toResponse)

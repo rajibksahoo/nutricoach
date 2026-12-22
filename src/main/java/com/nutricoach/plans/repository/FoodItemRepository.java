@@ -12,9 +12,13 @@ import java.util.UUID;
 
 public interface FoodItemRepository extends JpaRepository<FoodItem, UUID> {
 
-    /** Built-in foods plus the coach's own. Never query foods without the coach: it would leak other coaches' foods. */
+    /**
+     * {@code query} must not be null: Postgres cannot type a null inside LOWER(). Pass "" to match everything.
+     *
+     * <p>Built-in foods plus the coach's own. Never query foods without the coach: it would leak other coaches' foods.
+     */
     @Query("SELECT f FROM FoodItem f WHERE (f.coachId IS NULL OR f.coachId = :coachId) AND f.deletedAt IS NULL AND " +
-           "(:query IS NULL OR LOWER(f.name) LIKE LOWER(CONCAT('%', :query, '%')) " +
+           "(LOWER(f.name) LIKE LOWER(CONCAT('%', :query, '%')) " +
            "   OR LOWER(f.nameHindi) LIKE LOWER(CONCAT('%', :query, '%'))) " +
            "AND (:cuisine IS NULL OR f.cuisineType = :cuisine) " +
            "AND (:category IS NULL OR f.category = :category) " +

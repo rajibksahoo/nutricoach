@@ -16,6 +16,14 @@ The nutrition *library* (meal plan templates, recipes, ingredients, recipe
 books) is four stubs, and reuse is precisely how a nutritionist scales past ten
 clients. Option B was sellable in a month; this one is sellable now.
 
+**Update 2026-12-22: the nutrition library is live.** Meal plans moved into the
+Library with a new planner: type "2 roti" and press Enter, one day repeats for
+the week, portions in roti/katori/pieces, autosave, assign to many clients.
+Coaches can add their own foods. Recipes and recipe books are still hidden stubs.
+The paragraphs around this one describe the September decision.
+
+- [ ] Check the drafted serving weights (1 roti = 40 g, 1 katori dal = 150 g, …) on Library → Foods
+
 **What it does not mean:** nutrition is not dropped. The per-client meal plan
 builder and AI generation stay, and they are a genuine differentiator against
 pure training tools — that is the "meal plans too" line on the landing page.
