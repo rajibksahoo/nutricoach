@@ -125,21 +125,20 @@ public class PortalWorkoutService {
                         day.getWorkoutId(), id -> loadWorkout(id, coachId));
                 if (workout == null) continue; // workout deleted but still referenced
 
-                List<ClientWorkoutLineResponse> lines = new ArrayList<>();
-                if (workout.sections() != null) {
-                    workout.sections().forEach(s -> {
-                        if (s.exercises() != null) {
-                            s.exercises().forEach(ex -> lines.add(
-                                    new ClientWorkoutLineResponse(ex.exerciseName(), ex.sets(), buildTarget(ex))));
-                        }
-                    });
-                }
-
-                boolean completed = completedKeys.contains(completionKey(workout.id(), date));
-                out.add(new ClientScheduledWorkoutResponse(
-                        date, program.getId(), program.getName(),
-                        workout.id(), workout.name(), lines.size(), lines, completed));
+                out.add(toResponse(date, program, workout, null, completedKeys));
             }
+        }
+
+        // One-off workouts the coach put on a date. Skipped when a program already has the same one that day.
+        Set<String> listed = new HashSet<>();
+        out.forEach(w -> listed.add(completionKey(w.workoutId(), w.date())));
+        for (ClientWorkoutSchedule sched : scheduleRepository
+                .findByCoachIdAndClientIdAndScheduledDateGreaterThanEqualAndDeletedAtIsNull(
+                        coachId, clientId, today)) {
+            WorkoutResponse workout = workoutCache.computeIfAbsent(
+                    sched.getWorkoutId(), id -> loadWorkout(id, coachId));
+            if (workout == null || !listed.add(completionKey(workout.id(), sched.getScheduledDate()))) continue;
+            out.add(toResponse(sched.getScheduledDate(), null, workout, sched.getNotes(), completedKeys));
         }
 
         out.sort(Comparator.comparing(ClientScheduledWorkoutResponse::date));
@@ -171,7 +170,25 @@ public class PortalWorkoutService {
         return new ClientScheduledWorkoutResponse(
                 match.date(), match.programId(), match.programName(),
                 match.workoutId(), match.workoutName(), match.exerciseCount(),
-                match.exercises(), true);
+                match.exercises(), true, match.notes());
+    }
+
+    /** {@code program} is null for a one-off workout. */
+    private ClientScheduledWorkoutResponse toResponse(
+            LocalDate date, Program program, WorkoutResponse workout, String notes, Set<String> completedKeys) {
+        List<ClientWorkoutLineResponse> lines = new ArrayList<>();
+        if (workout.sections() != null) {
+            workout.sections().forEach(s -> {
+                if (s.exercises() != null) {
+                    s.exercises().forEach(ex -> lines.add(
+                            new ClientWorkoutLineResponse(ex.exerciseName(), ex.sets(), buildTarget(ex))));
+                }
+            });
+        }
+        return new ClientScheduledWorkoutResponse(
+                date, program != null ? program.getId() : null, program != null ? program.getName() : null,
+                workout.id(), workout.name(), lines.size(), lines,
+                completedKeys.contains(completionKey(workout.id(), date)), notes);
     }
 
     private static String completionKey(UUID workoutId, LocalDate date) {

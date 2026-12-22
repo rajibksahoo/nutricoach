@@ -12,4 +12,6 @@ public record ClientScheduledWorkoutResponse(
         String workoutName,
         int exerciseCount,
         List<ClientWorkoutLineResponse> exercises,
-        boolean completed) {}
+        boolean completed,
+        /** What the coach wrote when scheduling a one-off workout. */
+        String notes) {}
