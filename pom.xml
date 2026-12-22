@@ -24,6 +24,8 @@
         <liquibase.version>4.29.2</liquibase.version>
         <mapstruct.version>1.5.5.Final</mapstruct.version>
         <sentry.version>7.14.0</sentry.version>
+        <!-- Default is filesystem order, which differs between Windows and CI. -->
+        <surefire.runOrder>alphabetical</surefire.runOrder>
     </properties>
 
     <dependencies>
