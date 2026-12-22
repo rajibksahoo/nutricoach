@@ -96,6 +96,18 @@ be `fix/billing-correctness`, web `fix/billing-and-security-updates`.
 
 ---
 
+## Android app finished, one-off workouts reach clients (2026-12-22)
+
+- be `fix/scheduled-workouts-reach-clients`: a workout the coach put on a single
+  date was saved and counted on the coach's Training card but never shown to the
+  client. It now is, with the coach's note, on web and Android.
+- android `feat/complete-client-app`: sign-in needs only a phone number, every
+  control is backed by real data, failed loads say so, chat is live, first unit
+  tests, release build shrinks from 20 MB to 2 MB.
+- CI is switched off in GitHub's settings for now. Turn it back on before launch:
+  `gh workflow enable CI -R rajibksahoo/nutricoach` and the same for `nutricoach-web`.
+- Open: "Assign workout" without a date is still not shown to the client.
+
 ## Spring Boot 4.2 (2026-12-22)
 
 be `chore/spring-boot-4`. 3.3 to 4.2.1, supported until December 2027 (3.5 and
