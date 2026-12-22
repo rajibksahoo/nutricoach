@@ -15,6 +15,9 @@ public interface ClientWorkoutScheduleRepository extends JpaRepository<ClientWor
 
     List<ClientWorkoutSchedule> findByCoachIdAndClientIdAndDeletedAtIsNullOrderByScheduledDateAsc(UUID coachId, UUID clientId);
 
+    List<ClientWorkoutSchedule> findByCoachIdAndClientIdAndScheduledDateGreaterThanEqualAndDeletedAtIsNull(
+            UUID coachId, UUID clientId, LocalDate from);
+
     Optional<ClientWorkoutSchedule> findByIdAndCoachIdAndDeletedAtIsNull(UUID id, UUID coachId);
 
     /** Every client's sessions booked for one date — dashboard "today" panel. */

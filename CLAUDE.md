@@ -14,7 +14,7 @@ Coaches pay monthly to manage clients, create meal plans, track progress, and ha
 ## Tech Stack
 | Layer | Choice |
 |---|---|
-| Backend | Java 21 + Spring Boot 3.3 (modular monolith) |
+| Backend | Java 21 + Spring Boot 4.2 (modular monolith) |
 | Database | PostgreSQL via Supabase + Liquibase XML migrations |
 | Frontend | Next.js 16 + TypeScript |
 | API contract | springdoc-openapi → openapi-typescript |

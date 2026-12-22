@@ -76,9 +76,10 @@ Pre-GST prices live in `nutricoach-web/lib/plans.ts` and `BillingService.PRICES`
 If Razorpay charges anything other than that plus 18%, the backend logs an error
 ("Check the plan's price") on the first payment, but still issues the invoice.
 
-### 1.5 Android — not part of the launch
+### 1.5 Android — finished, not released
 
-The app is parked (see `PROGRESS.md`). If it is ever revived, a release build
+The web portal covers clients at launch, so this can follow later. It needs a
+signing key and a Google Play developer account, and a release build
 refuses to run without `-PnutricoachApiUrl=https://your-api-host/`.
 
 ### 1.6 WhatsApp templates must be approved

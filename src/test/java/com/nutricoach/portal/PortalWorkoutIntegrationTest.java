@@ -38,6 +38,7 @@ class PortalWorkoutIntegrationTest extends AbstractIntegrationTest {
     @Autowired ProgramDayRepository programDayRepository;
     @Autowired ClientProgramAssignmentRepository assignmentRepository;
     @Autowired ClientWorkoutCompletionRepository completionRepository;
+    @Autowired ClientWorkoutScheduleRepository scheduleRepository;
     @Autowired JwtService jwtService;
     @Autowired ObjectMapper objectMapper;
 
@@ -53,6 +54,8 @@ class PortalWorkoutIntegrationTest extends AbstractIntegrationTest {
             // Children before parents: completions reference workouts/clients.
             completionRepository.deleteAll(completionRepository.findAll().stream()
                     .filter(c -> c.getCoachId().equals(existing.getId())).toList());
+            scheduleRepository.deleteAll(scheduleRepository.findAll().stream()
+                    .filter(sc -> sc.getCoachId().equals(existing.getId())).toList());
             assignmentRepository.deleteAll(assignmentRepository.findAll().stream()
                     .filter(a -> a.getCoachId().equals(existing.getId())).toList());
             programRepository.findAll().stream().filter(p -> p.getCoachId().equals(existing.getId()))
@@ -132,6 +135,46 @@ class PortalWorkoutIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/v1/portal/workouts").header("Authorization", "Bearer " + clientJwt))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    private void schedule(LocalDate date, String notes) {
+        scheduleRepository.save(ClientWorkoutSchedule.builder()
+                .coachId(coach.getId()).clientId(client.getId()).workoutId(workout.getId())
+                .scheduledDate(date).notes(notes).build());
+    }
+
+    @Test
+    void upcomingWorkouts_includesOneOffScheduledWorkouts_andClientCanCompleteThem() throws Exception {
+        schedule(LocalDate.now().minusDays(1), "yesterday");
+        schedule(LocalDate.now(), "Go light on the knee");
+
+        mockMvc.perform(get("/api/v1/portal/workouts").header("Authorization", "Bearer " + clientJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].workoutName").value("Leg Day"))
+                .andExpect(jsonPath("$.data[0].notes").value("Go light on the knee"))
+                .andExpect(jsonPath("$.data[0].programName").doesNotExist())
+                .andExpect(jsonPath("$.data[0].exercises[0].name").value("Barbell Squat"))
+                .andExpect(jsonPath("$.data[0].completed").value(false));
+
+        mockMvc.perform(post("/api/v1/portal/workouts/complete").header("Authorization", "Bearer " + clientJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(completeBody(workout.getId(), LocalDate.now())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.completed").value(true));
+    }
+
+    @Test
+    void upcomingWorkouts_sameWorkoutFromProgramAndSchedule_isListedOnce() throws Exception {
+        assignmentRepository.save(ClientProgramAssignment.builder()
+                .coachId(coach.getId()).clientId(client.getId()).programId(program.getId())
+                .assignedAt(Instant.now()).startDate(LocalDate.now()).build());
+        schedule(LocalDate.now(), null);
+
+        mockMvc.perform(get("/api/v1/portal/workouts").header("Authorization", "Bearer " + clientJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].programName").value("Strength Base"));
     }
 
     @Test
