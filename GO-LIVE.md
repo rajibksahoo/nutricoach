@@ -81,6 +81,24 @@ If Razorpay charges anything other than that plus 18%, the backend logs an error
 The app is parked (see `PROGRESS.md`). If it is ever revived, a release build
 refuses to run without `-PnutricoachApiUrl=https://your-api-host/`.
 
+### 1.6 WhatsApp templates must be approved
+
+WhatsApp only lets a business start a conversation with a pre-approved template.
+Create these four in WATI (category **Utility**, language **English**) and wait for
+approval. The names and `{{variables}}` must match exactly; the source of truth is
+`WhatsAppTemplate.java`. Until a template is approved, its messages fail and are
+logged as `FAILED`.
+
+| Name | Body |
+|---|---|
+| `nutricoach_portal_invite` | Hi {{name}}! Your coach has set up your NutriCoach account. Sign in at {{link}} using this mobile number to see your plans and log progress. |
+| `nutricoach_meal_plan_share` | Hi {{name}}! Your coach has shared a new meal plan with you: {{plan}}. Sign in to NutriCoach to see it. |
+| `nutricoach_check_in_reminder` | Hi {{name}}! Your weekly check-in is due. Log it on NutriCoach so your coach can track your progress. |
+| `nutricoach_new_message` | Hi {{name}}! You have a new message from your coach on NutriCoach. Open {{link}} to read and reply. |
+
+WhatsApp also requires that people have agreed to be messaged, so coaches should
+have each client's OK before adding their number.
+
 ---
 
 ## 2. Environment variables
@@ -92,7 +110,7 @@ DATABASE_URL  DATABASE_USERNAME  DATABASE_PASSWORD
 JWT_SECRET                      # base64-encoded 256-bit key
 MSG91_AUTH_KEY  MSG91_TEMPLATE_ID
 WATI_API_ENDPOINT  WATI_API_TOKEN
-PORTAL_URL                      # public client-portal URL, e.g. https://app.example.com/portal
+PORTAL_URL                      # the web app's address, WITHOUT /portal, e.g. https://app.example.com
 RAZORPAY_KEY_ID  RAZORPAY_KEY_SECRET  RAZORPAY_WEBHOOK_SECRET
 RAZORPAY_PLAN_ID_STARTER  RAZORPAY_PLAN_ID_PROFESSIONAL  RAZORPAY_PLAN_ID_ENTERPRISE
 S3_BUCKET_NAME  AWS_ACCESS_KEY_ID  AWS_SECRET_ACCESS_KEY
@@ -185,17 +203,12 @@ These are not known failures. They are things nobody has ever seen work.
   dev-mode stub.
 - **Planner drag/drop** (move and Shift-copy) — verified by hand locally, worth
   one pass on the deployed build.
-- **Any WhatsApp message actually arriving.** `WatiService` short-circuits to a
-  log line whenever `WATI_API_TOKEN` starts with `local-`, which is every local
-  run, so no notification — invite, check-in reminder, meal-plan share, or the
-  new-message ping — has ever left the building. Worse, `sendTextMessage` posts
-  to WATI's `sendSessionMessage`, and the WhatsApp Business API only accepts a
-  free-form session message inside the 24-hour window after the *client* last
-  messaged the business number. Outside that window it needs a pre-approved
-  template. So the most valuable case — pinging a client who has gone quiet —
-  is the one most likely to be rejected. Get WATI templates approved and send
-  through them, or expect silent non-delivery. **Verify this first after
-  deploying: it is the retention loop.**
+- **Any WhatsApp message actually arriving.** Every local run uses a `local-`
+  token, which logs the message instead of sending it. The request format is
+  tested against WATI's published v3 API, but no real one has been made. **Verify
+  this first after deploying: it is the retention loop.** Send yourself a portal
+  invite, then look for `FAILED` rows in `notification_logs`. `SENT` means WATI
+  accepted the message; only WATI's dashboard shows whether it was delivered.
 
 ---
 

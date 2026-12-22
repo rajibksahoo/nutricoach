@@ -5,6 +5,7 @@ import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.notifications.entity.NotificationLog;
 import com.nutricoach.notifications.repository.NotificationLogRepository;
 import com.nutricoach.notifications.service.NotificationService;
+import com.nutricoach.notifications.service.WhatsAppTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -67,17 +69,8 @@ public class ClientMessageNotifier {
                 return;
             }
 
-            String phone = StringUtils.hasText(client.getWhatsappNumber())
-                    ? client.getWhatsappNumber()
-                    : client.getPhone();
-            if (!StringUtils.hasText(phone)) {
-                return;
-            }
-
-            notificationService.sendWhatsApp(
-                    coachId, clientId, phone,
-                    NotificationLog.Type.NEW_MESSAGE,
-                    buildMessage(client.getName()));
+            notificationService.sendWhatsApp(client, WhatsAppTemplate.NEW_MESSAGE,
+                    Map.of("name", client.getName(), "link", chatLink()));
 
         } catch (Exception e) {
             // Deliberately swallowed. The coach's message is sent either way, and
@@ -98,21 +91,14 @@ public class ClientMessageNotifier {
         }
         // Already sitting on unread messages: stay quiet, unless the last ping is
         // old enough that this thread has gone cold.
-        return !notificationLogRepository.existsByCoachIdAndClientIdAndTypeAndCreatedAtAfter(
+        return !notificationLogRepository.wasSentSince(
                 coachId, clientId, NotificationLog.Type.NEW_MESSAGE,
                 Instant.now().minusSeconds(QUIET_PERIOD_SECONDS));
     }
 
-    /**
-     * No message content. The body is free-form text on a channel the coach does
-     * not control, and a plan or health detail landing in a WhatsApp preview on a
-     * shared phone is a privacy problem we do not need to own.
-     */
-    private String buildMessage(String clientName) {
-        String base = String.format(
-                "Hi %s! You have a new message from your coach on NutriCoach.", clientName);
+    private String chatLink() {
         return StringUtils.hasText(portalUrl)
-                ? base + " Open " + portalUrl.replaceAll("/+$", "") + " to read and reply."
-                : base + " Open the app to read and reply.";
+                ? portalUrl.replaceAll("/+$", "") + "/portal/chat"
+                : "the app";
     }
 }

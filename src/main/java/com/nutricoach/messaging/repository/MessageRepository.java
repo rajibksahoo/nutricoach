@@ -17,23 +17,20 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     /** All messages for a coach-client conversation, oldest first. */
     List<Message> findByCoachIdAndClientIdOrderByCreatedAtAsc(UUID coachId, UUID clientId);
 
-    /** Distinct client IDs that have had at least one message with this coach. */
-    @Query("SELECT DISTINCT m.clientId FROM Message m WHERE m.coachId = :coachId ORDER BY m.clientId")
-    List<UUID> findDistinctClientIdsByCoachId(@Param("coachId") UUID coachId);
+    /** The same thread, only what arrived after a point in time. Lets an open chat poll cheaply. */
+    List<Message> findByCoachIdAndClientIdAndCreatedAtAfterOrderByCreatedAtAsc(
+            UUID coachId, UUID clientId, Instant after);
 
-    /** Most recent message per conversation — used to build conversation summaries. */
-    @Query("""
-        SELECT m FROM Message m
-        WHERE m.coachId = :coachId AND m.clientId = :clientId
-        ORDER BY m.createdAt DESC
-        LIMIT 1
-        """)
-    java.util.Optional<Message> findLatestByCoachIdAndClientId(
-            @Param("coachId") UUID coachId,
-            @Param("clientId") UUID clientId);
+    /** The newest message of every conversation, in one query. */
+    @Query(value = """
+        SELECT DISTINCT ON (client_id) * FROM messages
+        WHERE coach_id = :coachId
+        ORDER BY client_id, created_at DESC
+        """, nativeQuery = true)
+    List<Message> findLatestPerClient(@Param("coachId") UUID coachId);
 
     /**
-     * One row per conversation that has unread client messages — dashboard action queue.
+     * One row per conversation that has unread client messages — dashboard action queue and inbox.
      * Avoids a per-client count query.
      */
     @Query("""
@@ -57,20 +54,9 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     /** Newest messages for one client — the client-detail Updates feed. */
     List<Message> findTop15ByCoachIdAndClientIdOrderByCreatedAtDesc(UUID coachId, UUID clientId);
 
-    /** Count unread messages (sent by client, not yet read) for a conversation. */
-    @Query("""
-        SELECT COUNT(m) FROM Message m
-        WHERE m.coachId = :coachId AND m.clientId = :clientId
-          AND m.senderType = 'CLIENT' AND m.readAt IS NULL
-        """)
-    long countUnreadByCoachIdAndClientId(
-            @Param("coachId") UUID coachId,
-            @Param("clientId") UUID clientId);
-
     /**
      * Count unread coach messages (sent by coach, client has not opened them).
-     * The mirror of {@link #countUnreadByCoachIdAndClientId}, and the signal that
-     * decides whether a WhatsApp ping is worth sending: a client sitting on unread
+     * This is the signal that decides whether a WhatsApp ping is worth sending: a client sitting on unread
      * messages has already been pinged and has not come back.
      */
     @Query("""

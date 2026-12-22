@@ -11,6 +11,9 @@ import com.nutricoach.messaging.entity.Message;
 import com.nutricoach.messaging.repository.MessageRepository;
 import com.nutricoach.notifications.entity.NotificationLog;
 import com.nutricoach.notifications.repository.NotificationLogRepository;
+import com.nutricoach.notifications.service.WatiService;
+import com.nutricoach.common.exception.NutriCoachException;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +28,8 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -35,6 +40,7 @@ class MessagingIntegrationTest extends AbstractIntegrationTest {
     @Autowired CoachRepository coachRepository;
     @Autowired ClientRepository clientRepository;
     @Autowired MessageRepository messageRepository;
+    @SpyBean WatiService watiService;
     @Autowired NotificationLogRepository notificationLogRepository;
     @Autowired JwtService jwtService;
 
@@ -246,6 +252,26 @@ class MessagingIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void portal_getThread_after_returnsOnlyNewerMessages() throws Exception {
+        seedMessage(coach.getId(), client.getId(), Message.SenderType.COACH, "Old", null);
+        String first = mockMvc.perform(get("/api/v1/portal/messages").header("Authorization", "Bearer " + clientJwt))
+                .andReturn().getResponse().getContentAsString();
+        String after = objectMapper.readTree(first).at("/data/0/sentAt").asText();
+        Thread.sleep(5);
+        seedMessage(coach.getId(), client.getId(), Message.SenderType.COACH, "New", null);
+
+        mockMvc.perform(get("/api/v1/portal/messages").param("after", after)
+                        .header("Authorization", "Bearer " + clientJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].content").value("New"));
+
+        mockMvc.perform(get("/api/v1/portal/messages").param("after", "yesterday")
+                        .header("Authorization", "Bearer " + clientJwt))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void portal_sendMessage_returns201_andPersistsAsClient() throws Exception {
         mockMvc.perform(post("/api/v1/portal/messages")
                         .header("Authorization", "Bearer " + clientJwt)
@@ -318,7 +344,7 @@ class MessagingIntegrationTest extends AbstractIntegrationTest {
         NotificationLog ping = pings(silentClient.getId()).getFirst();
         assertThat(ping.getStatus()).isEqualTo(NotificationLog.Status.SENT);
         assertThat(ping.getChannel()).isEqualTo(NotificationLog.Channel.WHATSAPP);
-        assertThat(ping.getMessageBody()).contains(silentClient.getName());
+        assertThat(ping.getMessageBody()).contains(silentClient.getName(), "http://localhost:3000/portal/chat");
         // The body must never carry the message itself — a WhatsApp preview on a
         // shared phone is not a place to leak what a coach wrote.
         assertThat(ping.getMessageBody()).doesNotContain("check your new plan");
@@ -359,6 +385,23 @@ class MessagingIntegrationTest extends AbstractIntegrationTest {
         coachSends(silentClient, "Second");
         await().atMost(5, TimeUnit.SECONDS).untilAsserted(() ->
                 assertThat(pings(silentClient.getId())).hasSize(2));
+    }
+
+    @Test
+    void failedPing_isRecorded_andDoesNotSilenceTheNextOne() throws Exception {
+        doThrow(NutriCoachException.badRequest("Failed to send WhatsApp message"))
+                .doCallRealMethod()
+                .when(watiService).sendTemplate(any(), any(), any());
+
+        coachSends(silentClient, "First");
+        await().atMost(5, TimeUnit.SECONDS).untilAsserted(() ->
+                assertThat(pings(silentClient.getId())).extracting(NotificationLog::getStatus)
+                        .containsExactly(NotificationLog.Status.FAILED));
+
+        coachSends(silentClient, "Second"); // still unread, but they were never actually told
+        await().atMost(5, TimeUnit.SECONDS).untilAsserted(() ->
+                assertThat(pings(silentClient.getId())).extracting(NotificationLog::getStatus)
+                        .containsExactly(NotificationLog.Status.SENT, NotificationLog.Status.FAILED));
     }
 
     @Test

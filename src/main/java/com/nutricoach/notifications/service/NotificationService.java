@@ -1,14 +1,17 @@
 package com.nutricoach.notifications.service;
 
+import com.nutricoach.client.entity.Client;
+import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.notifications.entity.NotificationLog;
 import com.nutricoach.notifications.repository.NotificationLogRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.Instant;
-import java.util.UUID;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -19,30 +22,28 @@ public class NotificationService {
     private final NotificationLogRepository notificationLogRepository;
 
     /**
-     * Sends a WhatsApp message and persists a NotificationLog entry tracking the outcome.
-     *
-     * @param coachId  owning coach's UUID
-     * @param clientId target client's UUID
-     * @param phone    recipient phone number (with country code)
-     * @param type     notification type (e.g. MEAL_PLAN_SHARE)
-     * @param message  message body to send
+     * Sends a client a WhatsApp template and persists a NotificationLog entry tracking the outcome.
+     * The FAILED entry is kept even though the failure is rethrown, hence {@code noRollbackFor}.
      */
-    @Transactional
-    public void sendWhatsApp(UUID coachId, UUID clientId, String phone,
-                             NotificationLog.Type type, String message) {
+    @Transactional(noRollbackFor = NutriCoachException.class)
+    public void sendWhatsApp(Client client, WhatsAppTemplate template, Map<String, String> params) {
+        String phone = StringUtils.hasText(client.getWhatsappNumber())
+                ? client.getWhatsappNumber()
+                : client.getPhone();
+
         NotificationLog entry = NotificationLog.builder()
-                .coachId(coachId)
-                .clientId(clientId)
+                .coachId(client.getCoachId())
+                .clientId(client.getId())
                 .channel(NotificationLog.Channel.WHATSAPP)
-                .type(type)
+                .type(template.getType())
                 .status(NotificationLog.Status.PENDING)
-                .messageBody(message)
+                .messageBody(template.render(params))
                 .build();
 
         notificationLogRepository.save(entry);
 
         try {
-            String externalId = watiService.sendTextMessage(phone, message);
+            String externalId = watiService.sendTemplate(phone, template, params);
             entry.setStatus(NotificationLog.Status.SENT);
             entry.setExternalId(externalId);
             entry.setSentAt(Instant.now());
