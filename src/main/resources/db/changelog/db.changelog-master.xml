@@ -84,4 +84,7 @@
     <!-- Downgrades wait for the next renewal -->
     <include file="db/changelog/changes/033-subscription-status-scheduled.xml"/>
 
+    <!-- Check-ins without a meal plan -->
+    <include file="db/changelog/changes/034-check-in-meal-plan-optional.xml"/>
+
 </databaseChangeLog>

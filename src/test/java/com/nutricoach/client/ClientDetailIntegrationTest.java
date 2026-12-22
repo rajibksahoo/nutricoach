@@ -161,6 +161,19 @@ class ClientDetailIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void trainingStats_countsAnytimeWorkoutsOnceDone() throws Exception {
+        LocalDate today = LocalDate.now();
+        assignProgram(workout("Push Day"), today, 1);
+        complete(workout("Mobility"), today); // assigned without a date
+
+        mockMvc.perform(get("/api/v1/clients/{id}/training-stats", client.getId())
+                        .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.last7Days.planned").value(2))
+                .andExpect(jsonPath("$.data.last7Days.done").value(1));
+    }
+
+    @Test
     void trainingStats_nextWeekLooksForward() throws Exception {
         LocalDate today = LocalDate.now();
         Workout w = workout("Future Day");

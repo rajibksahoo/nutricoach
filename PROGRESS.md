@@ -106,7 +106,17 @@ be `fix/billing-correctness`, web `fix/billing-and-security-updates`.
   tests, release build shrinks from 20 MB to 2 MB.
 - CI is switched off in GitHub's settings for now. Turn it back on before launch:
   `gh workflow enable CI -R rajibksahoo/nutricoach` and the same for `nutricoach-web`.
-- Open: "Assign workout" without a date is still not shown to the client.
+
+## Anytime workouts, check-ins without a meal plan (2026-12-22)
+
+Branch `feat/anytime-workouts-and-check-ins` in all three repos.
+
+- "Assign workout" without a date now reaches the client as an **Anytime**
+  workout (`GET /portal/workouts/anytime`). It can be done any day, once a day,
+  until the coach removes it. A finished one counts on the coach's Training card.
+- `check_ins.meal_plan_id` is optional (migration 034), so clients who only train
+  can check in. This also repaired the coach's own "Add Check-in" form, which
+  never sent a meal plan and so always failed.
 
 ## Spring Boot 4.2 (2026-12-22)
 

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- Clients who only train have no meal plan, and still need to check in. -->
+    <changeSet id="034-check-in-meal-plan-optional" author="nutricoach">
+        <dropNotNullConstraint tableName="check_ins" columnName="meal_plan_id" columnDataType="uuid"/>
+
+        <!-- Fails on purpose if check-ins without a plan exist: deleting them must be somebody's decision. -->
+        <rollback>
+            <addNotNullConstraint tableName="check_ins" columnName="meal_plan_id" columnDataType="uuid"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

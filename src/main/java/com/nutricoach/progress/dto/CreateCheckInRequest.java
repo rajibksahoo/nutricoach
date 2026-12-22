@@ -10,7 +10,7 @@ public record CreateCheckInRequest(
         @NotNull(message = "Check-in date is required")
         LocalDate checkInDate,
 
-        @NotNull(message = "Meal plan ID is required")
+        /** Left out by clients who have no meal plan. */
         UUID mealPlanId,
 
         @Min(value = 0, message = "Adherence must be between 0 and 100")

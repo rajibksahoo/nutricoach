@@ -102,6 +102,23 @@ class WorkoutAssignmentIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void assign_again_replacesTheNoteOnlyWhenOneIsGiven() throws Exception {
+        for (String notes : new String[]{"Go light", "Go heavier", ""}) {
+            mockMvc.perform(post("/api/v1/library/workouts/{id}/assignments", workout.getId())
+                            .header("Authorization", "Bearer " + jwt)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "clientIds", List.of(client1.getId()), "notes", notes))))
+                    .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(get("/api/v1/library/workouts/{id}/assignments", workout.getId())
+                        .header("Authorization", "Bearer " + jwt))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].notes").value("Go heavier"));
+    }
+
+    @Test
     void assign_idempotent_returnsExistingForDuplicate() throws Exception {
         mockMvc.perform(post("/api/v1/library/workouts/{id}/assignments", workout.getId())
                         .header("Authorization", "Bearer " + jwt)

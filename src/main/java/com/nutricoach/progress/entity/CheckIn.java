@@ -22,7 +22,8 @@ public class CheckIn extends BaseEntity {
     @Column(name = "client_id", nullable = false)
     private UUID clientId;
 
-    @Column(name = "meal_plan_id", nullable = false)
+    /** Null for a client who only trains. */
+    @Column(name = "meal_plan_id")
     private UUID mealPlanId;
 
     @Column(name = "check_in_date", nullable = false)
