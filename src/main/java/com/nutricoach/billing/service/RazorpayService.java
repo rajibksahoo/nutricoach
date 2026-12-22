@@ -11,6 +11,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.json.JSONObject;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -46,9 +48,13 @@ public class RazorpayService {
     /**
      * Creates a Razorpay subscription for the given tier.
      * Returns [razorpaySubscriptionId, checkoutUrl].
+     *
+     * @param startAt when billing starts, or null to start as soon as the coach pays. We schedule a
+     *                new subscription rather than updating the old one because Razorpay refuses to
+     *                update subscriptions paid by UPI or e-mandate.
      * In dev mode returns dummy values.
      */
-    public String[] createSubscription(String razorpayCustomerId, Subscription.PlanTier tier) {
+    public String[] createSubscription(String razorpayCustomerId, Subscription.PlanTier tier, Instant startAt) {
         if (props.isDevMode()) {
             String subId = "sub_dev_" + tier.name().toLowerCase() + "_" + java.util.UUID.randomUUID().toString().substring(0, 8);
             String url = "https://rzp.io/dev/" + subId;
@@ -63,6 +69,7 @@ public class RazorpayService {
             req.put("customer_notify", 1);
             req.put("quantity", 1);
             req.put("total_count", 120); // up to 10 years, cancel anytime
+            if (startAt != null) req.put("start_at", startAt.getEpochSecond());
             com.razorpay.Subscription sub = razorpayClient.subscriptions.create(req);
             return new String[]{sub.get("id"), sub.get("short_url")};
         } catch (RazorpayException e) {
@@ -72,17 +79,18 @@ public class RazorpayService {
     }
 
     /**
-     * Cancels a Razorpay subscription at period end.
+     * Cancels a Razorpay subscription, either at the end of the paid period or immediately.
+     * Razorpay rejects "at cycle end" for one whose first period has not started.
      * In dev mode is a no-op.
      */
-    public void cancelSubscription(String razorpaySubscriptionId) {
+    public void cancelSubscription(String razorpaySubscriptionId, boolean atCycleEnd) {
         if (props.isDevMode()) {
             log.info("[DEV] Razorpay subscription cancelled: {}", razorpaySubscriptionId);
             return;
         }
         try {
             JSONObject req = new JSONObject();
-            req.put("cancel_at_cycle_end", 1); // cancel gracefully at period end
+            req.put("cancel_at_cycle_end", atCycleEnd);
             razorpayClient.subscriptions.cancel(razorpaySubscriptionId, req);
         } catch (RazorpayException e) {
             log.error("Failed to cancel Razorpay subscription {}", razorpaySubscriptionId, e);

@@ -56,7 +56,8 @@ public class BillingService {
         }
 
         // Create Razorpay subscription
-        String[] result = razorpayService.createSubscription(customerId, tier);
+        Instant startsAt = deferredStart(currentSubscription(coachId), tier);
+        String[] result = razorpayService.createSubscription(customerId, tier, startsAt);
         String razorpaySubId = result[0];
         String checkoutUrl   = result[1];
 
@@ -68,6 +69,7 @@ public class BillingService {
                 .status(Subscription.Status.TRIAL) // pending payment — becomes ACTIVE on webhook
                 .razorpaySubscriptionId(razorpaySubId)
                 .amountPaise(amountPaise)
+                .currentPeriodStart(startsAt)
                 .build());
 
         return buildStatus(coach, sub, checkoutUrl);
@@ -75,18 +77,15 @@ public class BillingService {
 
     @Transactional
     public BillingStatusResponse cancel(UUID coachId) {
-        List<Subscription> active = subscriptionRepository.findByCoachIdAndStatusIn(
-                coachId, List.of(Subscription.Status.ACTIVE));
-        if (active.isEmpty()) {
+        List<Subscription> live = subscriptionRepository.findByCoachIdAndStatusIn(
+                coachId, List.of(Subscription.Status.ACTIVE, Subscription.Status.SCHEDULED));
+        if (live.isEmpty()) {
             throw NutriCoachException.badRequest("No active subscription to cancel");
         }
         Subscription sub = currentSubscription(coachId);
 
-        // Normally one, but all of them: "cancel" must never leave something billing.
-        for (Subscription s : active) {
-            razorpayService.cancelSubscription(s.getRazorpaySubscriptionId());
-            markCancelled(s);
-        }
+        // All of them: "cancel" must never leave something billing.
+        live.forEach(this::cancelForGood);
 
         Coach coach = requireCoach(coachId);
         coach.setSubscriptionStatus(Coach.SubscriptionStatus.CANCELLED);
@@ -103,6 +102,34 @@ public class BillingService {
     }
 
     // ── Webhook handlers ─────────────────────────────────────────────────────
+
+    /**
+     * The coach has authorised a subscription that has not started. For a deferred plan change
+     * this is the moment the current plan must stop renewing, or both would bill on the same day.
+     *
+     * <p>A Razorpay failure here propagates on purpose: the 500 makes Razorpay redeliver the event.
+     */
+    @Transactional
+    public void handleSubscriptionAuthenticated(String razorpaySubId) {
+        subscriptionRepository.findByRazorpaySubscriptionId(razorpaySubId)
+                // No start date means it starts on payment, which the activated event reports.
+                .filter(sub -> sub.getStatus() == Subscription.Status.TRIAL && sub.getCurrentPeriodStart() != null)
+                .ifPresent(sub -> {
+                    for (Subscription other : subscriptionRepository.findByCoachIdAndStatusIn(sub.getCoachId(),
+                            List.of(Subscription.Status.ACTIVE, Subscription.Status.SCHEDULED))) {
+                        if (other.getStatus() == Subscription.Status.SCHEDULED) {
+                            cancelForGood(other);
+                        } else if (other.getCancelledAt() == null) {
+                            razorpayService.cancelSubscription(other.getRazorpaySubscriptionId(), true);
+                            other.setCancelledAt(Instant.now());
+                            subscriptionRepository.save(other);
+                        }
+                    }
+                    sub.setStatus(Subscription.Status.SCHEDULED);
+                    subscriptionRepository.save(sub);
+                    log.info("Coach {} moves to {} on {}", sub.getCoachId(), sub.getPlanTier(), sub.getCurrentPeriodStart());
+                });
+    }
 
     @Transactional
     public void handleSubscriptionActivated(String razorpaySubId, String planId, Instant periodStart, Instant periodEnd) {
@@ -166,7 +193,8 @@ public class BillingService {
     public void handleSubscriptionCancelled(String razorpaySubId) {
         subscriptionRepository.findByRazorpaySubscriptionId(razorpaySubId).ifPresent(sub -> {
             markCancelled(sub);
-            if (hasActiveSubscription(sub.getCoachId())) return; // an old plan ending after a plan change
+            // An old plan ending after a plan change, or just before the scheduled one starts.
+            if (hasSubscription(sub.getCoachId(), Subscription.Status.ACTIVE, Subscription.Status.SCHEDULED)) return;
 
             coachRepository.findById(sub.getCoachId()).ifPresent(coach -> {
                 coach.setSubscriptionStatus(Coach.SubscriptionStatus.CANCELLED);
@@ -181,7 +209,7 @@ public class BillingService {
             if (sub.getStatus() == Subscription.Status.CANCELLED) return;
             sub.setStatus(Subscription.Status.PAST_DUE);
             subscriptionRepository.save(sub);
-            if (hasActiveSubscription(sub.getCoachId())) return;
+            if (hasSubscription(sub.getCoachId(), Subscription.Status.ACTIVE)) return;
 
             coachRepository.findById(sub.getCoachId()).ifPresent(coach -> {
                 coach.setSubscriptionStatus(Coach.SubscriptionStatus.PAST_DUE);
@@ -199,20 +227,35 @@ public class BillingService {
     private Subscription currentSubscription(UUID coachId) {
         List<Subscription> newestFirst = subscriptionRepository.findByCoachIdOrderByCreatedAtDesc(coachId);
         return newestFirst.stream().filter(s -> s.getStatus() == Subscription.Status.ACTIVE).findFirst()
-                .or(() -> newestFirst.stream().filter(s -> s.getStatus() != Subscription.Status.TRIAL).findFirst())
+                // A period end means it was actually in force, unlike a checkout or a scheduled change.
+                .or(() -> newestFirst.stream().filter(s -> s.getCurrentPeriodEnd() != null).findFirst())
                 .or(() -> newestFirst.stream().findFirst())
                 .orElse(null);
     }
 
+    /**
+     * When a newly chosen plan should start: the end of the paid period unless it is an upgrade,
+     * so nobody loses days they have paid for. Null means as soon as it is paid.
+     */
+    private static Instant deferredStart(Subscription current, Subscription.PlanTier chosen) {
+        if (current == null || current.getStatus() != Subscription.Status.ACTIVE) return null;
+        boolean upgrade = chosen.compareTo(current.getPlanTier()) > 0; // tiers are declared cheapest first
+        Instant paidUntil = current.getCurrentPeriodEnd();
+        return upgrade || paidUntil == null || !paidUntil.isAfter(Instant.now()) ? null : paidUntil;
+    }
+
     /** The new plan is paid for, so stop the one it replaces from renewing. */
     private void retireOtherSubscriptions(Subscription paid) {
-        subscriptionRepository.findByCoachIdAndStatusIn(paid.getCoachId(),
-                        List.of(Subscription.Status.ACTIVE, Subscription.Status.PAST_DUE)).stream()
+        // Razorpay can repeat "activated" for a plan already in its last period. It is the one
+        // being replaced, so it must not take the scheduled change down with it.
+        if (paid.getCancelledAt() != null) return;
+
+        subscriptionRepository.findByCoachIdAndStatusIn(paid.getCoachId(), List.of(
+                        Subscription.Status.ACTIVE, Subscription.Status.PAST_DUE, Subscription.Status.SCHEDULED)).stream()
                 .filter(other -> !other.getId().equals(paid.getId()))
                 .forEach(other -> {
                     try {
-                        razorpayService.cancelSubscription(other.getRazorpaySubscriptionId());
-                        markCancelled(other);
+                        cancelForGood(other);
                     } catch (RuntimeException e) {
                         // The coach has paid, so activation must not fail with this. Leaving the
                         // old row as it is keeps it visible and lets the coach's Cancel reach it.
@@ -223,9 +266,16 @@ public class BillingService {
                 });
     }
 
-    private boolean hasActiveSubscription(UUID coachId) {
-        return !subscriptionRepository.findByCoachIdAndStatusIn(
-                coachId, List.of(Subscription.Status.ACTIVE)).isEmpty();
+    private boolean hasSubscription(UUID coachId, Subscription.Status... statuses) {
+        return !subscriptionRepository.findByCoachIdAndStatusIn(coachId, List.of(statuses)).isEmpty();
+    }
+
+    /** Stops all future billing. An active plan keeps the period already paid for. */
+    private void cancelForGood(Subscription sub) {
+        boolean active = sub.getStatus() == Subscription.Status.ACTIVE;
+        boolean alreadyEnding = active && sub.getCancelledAt() != null;
+        if (!alreadyEnding) razorpayService.cancelSubscription(sub.getRazorpaySubscriptionId(), active);
+        markCancelled(sub);
     }
 
     private void markCancelled(Subscription sub) {
@@ -251,6 +301,13 @@ public class BillingService {
                         sub.getRazorpaySubscriptionId(), checkoutUrl,
                         sub.getCurrentPeriodStart(), sub.getCurrentPeriodEnd());
 
+        BillingStatusResponse.ScheduledChange scheduled = subscriptionRepository
+                .findByCoachIdAndStatusIn(coach.getId(), List.of(Subscription.Status.SCHEDULED)).stream()
+                .findFirst()
+                .map(s -> new BillingStatusResponse.ScheduledChange(
+                        s.getRazorpaySubscriptionId(), s.getPlanTier(), s.getCurrentPeriodStart()))
+                .orElse(null);
+
         List<BillingStatusResponse.InvoiceSummary> invoices = invoiceRepository
                 .findByCoachIdOrderByInvoiceDateDesc(coach.getId())
                 .stream()
@@ -262,7 +319,7 @@ public class BillingService {
 
         return new BillingStatusResponse(
                 coach.getSubscriptionTier(), coach.getSubscriptionStatus(),
-                coach.getTrialEndsAt(), subscriptionGate.hasAccess(coach), activeSub, invoices);
+                coach.getTrialEndsAt(), subscriptionGate.hasAccess(coach), activeSub, scheduled, invoices);
     }
 
     private Coach requireCoach(UUID coachId) {

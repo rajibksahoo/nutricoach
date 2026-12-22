@@ -49,6 +49,9 @@ public class WebhookController {
             log.info("Razorpay webhook: {}", eventType);
 
             switch (eventType) {
+                case "subscription.authenticated" ->
+                        billingService.handleSubscriptionAuthenticated(entity.getString("id"));
+
                 case "subscription.activated" -> {
                     String subId        = entity.getString("id");
                     billingService.handleSubscriptionActivated(subId, entity.optString("plan_id"), periodStart, periodEnd);

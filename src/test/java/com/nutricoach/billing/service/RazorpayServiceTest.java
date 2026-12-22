@@ -120,7 +120,7 @@ class RazorpayServiceTest {
     void createSubscription_DevMode_ReturnsDummy() {
         when(props.isDevMode()).thenReturn(true);
         
-        String[] result = razorpayService.createSubscription("cust_123", Subscription.PlanTier.PROFESSIONAL);
+        String[] result = razorpayService.createSubscription("cust_123", Subscription.PlanTier.PROFESSIONAL, null);
         
         assertTrue(result[0].startsWith("sub_dev_professional_"));
         assertTrue(result[1].startsWith("https://rzp.io/dev/"));
@@ -137,7 +137,7 @@ class RazorpayServiceTest {
         when(mockSub.get("short_url")).thenReturn("https://rzp.io/short");
         when(subscriptionClient.create(any(JSONObject.class))).thenReturn(mockSub);
         
-        String[] result = razorpayService.createSubscription("cust_123", Subscription.PlanTier.PROFESSIONAL);
+        String[] result = razorpayService.createSubscription("cust_123", Subscription.PlanTier.PROFESSIONAL, null);
         
         assertEquals("sub_new123", result[0]);
         assertEquals("https://rzp.io/short", result[1]);
@@ -145,13 +145,30 @@ class RazorpayServiceTest {
     }
     
     @Test
+    void createSubscription_WithStartDate_SendsEpochSeconds() throws Exception {
+        when(props.planIdFor("STARTER")).thenReturn("plan_starter");
+        when(subscriptionClient.create(any(JSONObject.class))).thenReturn(mock(com.razorpay.Subscription.class));
+
+        razorpayService.createSubscription("cust_123", Subscription.PlanTier.STARTER,
+                java.time.Instant.ofEpochSecond(1_800_000_000L));
+
+        verify(subscriptionClient).create(argThat(req -> req.getLong("start_at") == 1_800_000_000L));
+    }
+
+    @Test
+    void cancelSubscription_NotStarted_CancelsImmediately() throws Exception {
+        razorpayService.cancelSubscription("sub_123", false);
+        verify(subscriptionClient).cancel(eq("sub_123"), argThat(req -> !req.getBoolean("cancel_at_cycle_end")));
+    }
+
+    @Test
     void createSubscription_ApiFailure_ThrowsException() throws Exception {
         when(props.isDevMode()).thenReturn(false);
         when(props.planIdFor("PROFESSIONAL")).thenReturn("plan_pro_123");
         
         when(subscriptionClient.create(any(JSONObject.class))).thenThrow(new RazorpayException("API Error"));
         
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> razorpayService.createSubscription("cust_123", Subscription.PlanTier.PROFESSIONAL));
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> razorpayService.createSubscription("cust_123", Subscription.PlanTier.PROFESSIONAL, null));
         assertTrue(exception.getMessage().contains("Failed to create subscription"));
     }
     
@@ -159,7 +176,7 @@ class RazorpayServiceTest {
     void cancelSubscription_DevMode_NoOp() {
         when(props.isDevMode()).thenReturn(true);
         
-        assertDoesNotThrow(() -> razorpayService.cancelSubscription("sub_123"));
+        assertDoesNotThrow(() -> razorpayService.cancelSubscription("sub_123", true));
         verifyNoInteractions(razorpayClient);
     }
     
@@ -168,7 +185,7 @@ class RazorpayServiceTest {
         when(props.isDevMode()).thenReturn(false);
         when(subscriptionClient.cancel(eq("sub_123"), any(JSONObject.class))).thenReturn(null);
         
-        assertDoesNotThrow(() -> razorpayService.cancelSubscription("sub_123"));
+        assertDoesNotThrow(() -> razorpayService.cancelSubscription("sub_123", true));
         verify(subscriptionClient).cancel(eq("sub_123"), any(JSONObject.class));
     }
     
@@ -178,7 +195,7 @@ class RazorpayServiceTest {
         
         when(subscriptionClient.cancel(eq("sub_123"), any(JSONObject.class))).thenThrow(new RazorpayException("API Error"));
         
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> razorpayService.cancelSubscription("sub_123"));
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> razorpayService.cancelSubscription("sub_123", true));
         assertTrue(exception.getMessage().contains("Failed to cancel subscription"));
     }
 

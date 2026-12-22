@@ -81,4 +81,7 @@
     <!-- Globally consecutive invoice numbers -->
     <include file="db/changelog/changes/032-create-invoice-counters.xml"/>
 
+    <!-- Downgrades wait for the next renewal -->
+    <include file="db/changelog/changes/033-subscription-status-scheduled.xml"/>
+
 </databaseChangeLog>

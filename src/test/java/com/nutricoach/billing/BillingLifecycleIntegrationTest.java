@@ -124,6 +124,81 @@ class BillingLifecycleIntegrationTest extends AbstractIntegrationTest {
         assertThat(statusOf(old)).isEqualTo(Subscription.Status.CANCELLED);
     }
 
+    // ── Downgrades wait for the next renewal ──────────────────────────────────
+
+    @Test
+    void downgrade_waitsUntilThePaidPeriodEnds() throws Exception {
+        Instant paidUntil = inDays(20);
+        String old = activeSubscription(coach, "PROFESSIONAL", paidUntil);
+        String next = subscribe(coach, "STARTER");
+
+        // Checkout opened but not authorised: nothing is scheduled yet.
+        billingStatus(coach).andExpect(jsonPath("$.data.scheduledChange").doesNotExist());
+
+        event("subscription.authenticated", next).andExpect(status().isOk());
+
+        billingStatus(coach)
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.tier").value("PROFESSIONAL"))
+                .andExpect(jsonPath("$.data.activeSubscription.razorpaySubscriptionId").value(old))
+                .andExpect(jsonPath("$.data.scheduledChange.planTier").value("STARTER"))
+                .andExpect(jsonPath("$.data.scheduledChange.razorpaySubscriptionId").value(next));
+        assertThat(subscriptionRepository.findByRazorpaySubscriptionId(next).orElseThrow()
+                .getCurrentPeriodStart().getEpochSecond()).isEqualTo(paidUntil.getEpochSecond());
+
+        // The old plan ends a moment before the new one starts: no lapse in between.
+        event("subscription.cancelled", old).andExpect(status().isOk());
+        billingStatus(coach)
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.accessActive").value(true));
+
+        activate(next, inDays(50)).andExpect(status().isOk());
+        billingStatus(coach)
+                .andExpect(jsonPath("$.data.tier").value("STARTER"))
+                .andExpect(jsonPath("$.data.scheduledChange").doesNotExist());
+    }
+
+    @Test
+    void repeatedActivationOfTheOldPlan_keepsTheScheduledDowngrade() throws Exception {
+        String old = activeSubscription(coach, "PROFESSIONAL", inDays(20));
+        schedule("STARTER");
+
+        activate(old, inDays(20)).andExpect(status().isOk());
+
+        billingStatus(coach).andExpect(jsonPath("$.data.scheduledChange.planTier").value("STARTER"));
+    }
+
+    @Test
+    void cancellingWithADowngradeScheduled_stopsBothAndKeepsThePaidPeriod() throws Exception {
+        String old = activeSubscription(coach, "PROFESSIONAL", inDays(20));
+        String next = schedule("STARTER");
+
+        cancel(coach).andExpect(status().isOk());
+
+        assertThat(statusOf(old)).isEqualTo(Subscription.Status.CANCELLED);
+        assertThat(statusOf(next)).isEqualTo(Subscription.Status.CANCELLED);
+        billingStatus(coach)
+                .andExpect(jsonPath("$.data.accessActive").value(true))
+                .andExpect(jsonPath("$.data.activeSubscription.razorpaySubscriptionId").value(old))
+                .andExpect(jsonPath("$.data.activeSubscription.currentPeriodEnd").exists())
+                .andExpect(jsonPath("$.data.scheduledChange").doesNotExist());
+    }
+
+    @Test
+    void upgradingOrKeepingThePlan_replacesAScheduledDowngrade() throws Exception {
+        activeSubscription(coach, "PROFESSIONAL", inDays(20));
+        String downgrade = schedule("STARTER");
+
+        String keep = schedule("PROFESSIONAL"); // changed their mind: same plan, from the same date
+        assertThat(statusOf(downgrade)).isEqualTo(Subscription.Status.CANCELLED);
+
+        activeSubscription(coach, "ENTERPRISE", inDays(30)); // an upgrade is immediate
+        assertThat(statusOf(keep)).isEqualTo(Subscription.Status.CANCELLED);
+        billingStatus(coach)
+                .andExpect(jsonPath("$.data.tier").value("ENTERPRISE"))
+                .andExpect(jsonPath("$.data.scheduledChange").doesNotExist());
+    }
+
     // ── What a lapsed coach can do ────────────────────────────────────────────
 
     @Test
@@ -227,6 +302,13 @@ class BillingLifecycleIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(body).at("/data/activeSubscription/razorpaySubscriptionId").asText();
+    }
+
+    /** Opens checkout and has the coach authorise it, without it having started. */
+    private String schedule(String tier) throws Exception {
+        String id = subscribe(coach, tier);
+        event("subscription.authenticated", id).andExpect(status().isOk());
+        return id;
     }
 
     private String activeSubscription(Coach c, String tier, Instant periodEnd) throws Exception {

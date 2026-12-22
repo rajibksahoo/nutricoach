@@ -43,5 +43,10 @@ public class Subscription extends BaseEntity {
     private Instant cancelledAt;
 
     public enum PlanTier { STARTER, PROFESSIONAL, ENTERPRISE }
-    public enum Status { TRIAL, ACTIVE, PAST_DUE, CANCELLED }
+    /**
+     * TRIAL is a checkout nobody has paid for yet. SCHEDULED is authorised but waiting for
+     * the current paid period to end; its currentPeriodStart is the date it takes over.
+     * An ACTIVE subscription with cancelledAt set is in its last period and will not renew.
+     */
+    public enum Status { TRIAL, SCHEDULED, ACTIVE, PAST_DUE, CANCELLED }
 }

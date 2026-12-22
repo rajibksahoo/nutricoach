@@ -36,7 +36,7 @@ public class BillingController {
     }
 
     @PostMapping("/subscribe")
-    @Operation(summary = "Subscribe to a plan", description = "Creates a Razorpay subscription and returns the checkout URL. Cancels any existing active subscription.")
+    @Operation(summary = "Subscribe to a plan", description = "Creates a Razorpay subscription and returns the checkout URL. An upgrade replaces the current plan once paid; a downgrade starts when the current paid period ends.")
     public ResponseEntity<ApiResponse<BillingStatusResponse>> subscribe(
             @Valid @RequestBody SubscribeRequest request) {
         UUID coachId = securityUtils.getCurrentCoachId();
