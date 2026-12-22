@@ -56,7 +56,7 @@ class WorkoutAssignmentIntegrationTest extends AbstractIntegrationTest {
                 .trialEndsAt(Instant.now().plusSeconds(14 * 24 * 3600L)).build());
 
         client1 = clientRepository.save(Client.builder()
-                .coachId(coach.getId()).name("Client A").phone("9111111111")
+                .coachId(coach.getId()).name("Client A").phone("9111111191")
                 .status(Client.Status.ACTIVE).build());
         client2 = clientRepository.save(Client.builder()
                 .coachId(coach.getId()).name("Client B").phone("9111111112")
