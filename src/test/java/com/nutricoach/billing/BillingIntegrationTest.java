@@ -213,7 +213,7 @@ class BillingIntegrationTest extends AbstractIntegrationTest {
                     "payment": {
                       "entity": {
                         "id": "pay_test_abc123",
-                        "amount": 99900
+                        "amount": 117882
                       }
                     }
                   }
@@ -230,7 +230,7 @@ class BillingIntegrationTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + jwt))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.invoices.length()").value(1))
-                .andExpect(jsonPath("$.data.invoices[0].amountPaise").value(99900))
+                .andExpect(jsonPath("$.data.invoices[0].amountPaise").value(117882))
                 .andExpect(jsonPath("$.data.invoices[0].status").value("PAID"));
     }
 
@@ -252,7 +252,7 @@ class BillingIntegrationTest extends AbstractIntegrationTest {
                   "event": "subscription.charged",
                   "payload": {
                     "subscription": { "entity": { "id": "%s" } },
-                    "payment": { "entity": { "id": "pay_dupe_xyz", "amount": 99900 } }
+                    "payment": { "entity": { "id": "pay_dupe_xyz", "amount": 117882 } }
                   }
                 }
                 """.formatted(razorpaySubId);

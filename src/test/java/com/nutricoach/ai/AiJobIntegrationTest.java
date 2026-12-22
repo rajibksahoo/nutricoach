@@ -13,10 +13,12 @@ import com.nutricoach.plans.repository.MealItemRepository;
 import com.nutricoach.plans.repository.MealPlanDayRepository;
 import com.nutricoach.plans.repository.MealRepository;
 import com.nutricoach.plans.repository.MealPlanRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -43,6 +45,7 @@ class AiJobIntegrationTest extends AbstractIntegrationTest {
     @Autowired MealRepository mealRepository;
     @Autowired MealItemRepository mealItemRepository;
     @Autowired JwtService jwtService;
+    @Autowired ThreadPoolTaskExecutor taskExecutor;
 
     private String jwt;
     private Coach coach;
@@ -87,6 +90,16 @@ class AiJobIntegrationTest extends AbstractIntegrationTest {
                 .status(Client.Status.ACTIVE).build());
 
         jwt = jwtService.generateToken(coach.getPhone(), coach.getId(), "ROLE_COACH");
+    }
+
+    /**
+     * Generation carries on after the response. Without this a job from one test saves
+     * its meal plan while the next test's setup is deleting the client it belongs to.
+     */
+    @AfterEach
+    void waitForGenerationToFinish() {
+        await().atMost(10, TimeUnit.SECONDS).until(() ->
+                taskExecutor.getActiveCount() == 0 && taskExecutor.getQueueSize() == 0);
     }
 
     @Test

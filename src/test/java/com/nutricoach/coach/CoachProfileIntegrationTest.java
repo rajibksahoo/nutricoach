@@ -31,13 +31,13 @@ class CoachProfileIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void setup() {
-        coachRepository.findByPhone("9500000001").ifPresent(existing -> {
+        coachRepository.findByPhone("9500000091").ifPresent(existing -> {
             clientRepository.deleteAll(clientRepository.findAllByCoachId(existing.getId()));
             coachRepository.delete(existing);
         });
 
         coach = coachRepository.save(Coach.builder()
-                .phone("9500000001")
+                .phone("9500000091")
                 .name("Rajib Coach")
                 .trialEndsAt(Instant.now().plusSeconds(14 * 24 * 3600L))
                 .build());
@@ -51,7 +51,7 @@ class CoachProfileIntegrationTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + jwt))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.phone").value("9500000001"))
+                .andExpect(jsonPath("$.data.phone").value("9500000091"))
                 .andExpect(jsonPath("$.data.name").value("Rajib Coach"))
                 .andExpect(jsonPath("$.data.subscriptionTier").value("STARTER"))
                 .andExpect(jsonPath("$.data.subscriptionStatus").value("TRIAL"));
@@ -74,7 +74,7 @@ class CoachProfileIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.name").value("Rajib Updated"))
                 .andExpect(jsonPath("$.data.businessName").value("FitLife Nutrition"))
-                .andExpect(jsonPath("$.data.phone").value("9500000001")); // unchanged
+                .andExpect(jsonPath("$.data.phone").value("9500000091")); // unchanged
     }
 
     @Test

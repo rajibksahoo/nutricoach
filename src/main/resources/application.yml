@@ -24,6 +24,9 @@ spring:
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.xml
     enabled: true
+    # Must be set to something: with no context Liquibase runs every changeset, including
+    # the demo coach and clients marked context="local". The local profile overrides this below.
+    contexts: production
 
   jackson:
     default-property-inclusion: non_null
@@ -112,3 +115,11 @@ logging:
     com.nutricoach: INFO
     org.springframework.security: WARN
     org.hibernate.SQL: WARN
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  liquibase:
+    contexts: local

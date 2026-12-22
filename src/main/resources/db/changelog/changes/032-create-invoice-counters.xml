@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- ================================================================= -->
+    <!-- Invoice numbers were counted per coach but are unique globally,   -->
+    <!-- so the second paying coach's first invoice failed to save.        -->
+    <!--                                                                   -->
+    <!-- A counter row rather than a sequence: a sequence skips a number   -->
+    <!-- on every rollback, and GST invoices must be numbered              -->
+    <!-- consecutively.                                                    -->
+    <!-- ================================================================= -->
+
+    <changeSet id="032-create-invoice-counters" author="nutricoach">
+        <createTable tableName="invoice_counters">
+            <column name="invoice_year" type="int">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="last_number" type="int">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- Continue after any invoice already issued. -->
+        <sql>
+            INSERT INTO invoice_counters (invoice_year, last_number)
+            SELECT split_part(invoice_number, '-', 2)::int, MAX(split_part(invoice_number, '-', 3)::int)
+            FROM invoices
+            WHERE invoice_number ~ '^NC-[0-9]{4}-[0-9]+$'
+            GROUP BY 1;
+        </sql>
+
+        <rollback>
+            <dropTable tableName="invoice_counters"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

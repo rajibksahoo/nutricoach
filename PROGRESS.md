@@ -75,6 +75,27 @@ that repo's `CLAUDE.md` (branch `docs/park-android`).
 > variables, the four things never verified outside local dev, and the unfinished
 > UI a paying coach would see.
 
+## Billing correctness (2026-12-22)
+
+be `fix/billing-correctness`, web `fix/billing-and-security-updates`.
+
+- **Lapsed coaches** (trial over, payment failed, cancelled and past the paid
+  period) keep their data but get a 402 on adding clients and AI. Clients keep
+  their portal. The rule is `SubscriptionGate.hasAccess`, exposed to the web app
+  as `accessActive` on `GET /billing/status`.
+- **Plan changes** retire the old plan only when the new one activates, and late
+  webhooks for an old plan no longer affect the coach. Renewals now extend the
+  paid period.
+- **Invoices** are numbered globally from `invoice_counters` (changeset 032), and
+  GST is split out of the amount charged. Razorpay plans must include GST, see
+  GO-LIVE §1.4.
+- **Downgrades** start when the paid period ends, as the pricing page says. The new
+  subscription is created with a future `start_at` (status `SCHEDULED`, changeset
+  033) and the old one stops renewing once it is authorised. Razorpay's "update
+  subscription" call was not an option: it refuses UPI and e-mandate.
+
+---
+
 ## Quick Status (updated 2026-06-11 after full audit)
 
 | Area | Status |

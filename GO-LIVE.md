@@ -66,18 +66,20 @@ deploy.**
   subscription activation; if it is wrong, payments succeed and nobody is
   activated
 - `RAZORPAY_PLAN_ID_STARTER` / `_PROFESSIONAL` / `_ENTERPRISE` — three plans must
-  actually exist in the Razorpay dashboard at ₹999 / ₹2,499 / ₹4,999
+  actually exist in the Razorpay dashboard, priced **including 18% GST**:
+  **₹1,178.82 / ₹2,948.82 / ₹5,898.82** (₹999 / ₹2,499 / ₹4,999 plus GST).
+  Razorpay charges exactly the plan price and nothing adds GST for you
 - Register the webhook URL in the Razorpay dashboard and point it at the
   deployed backend
 
-Prices live in `nutricoach-web/lib/plans.ts` and must match the Razorpay plans.
-Nothing checks this automatically.
+Pre-GST prices live in `nutricoach-web/lib/plans.ts` and `BillingService.PRICES`.
+If Razorpay charges anything other than that plus 18%, the backend logs an error
+("Check the plan's price") on the first payment, but still issues the invoice.
 
-### 1.5 The Android app points at a placeholder domain
+### 1.5 Android — not part of the launch
 
-`nutricoach-android/app/build.gradle.kts` sets the release `BASE_URL` to
-`https://api.nutricoach.example/`. Change it to the real API host before
-building a release APK, or the app silently fails against a domain you do not own.
+The app is parked (see `PROGRESS.md`). If it is ever revived, a release build
+refuses to run without `-PnutricoachApiUrl=https://your-api-host/`.
 
 ---
 
@@ -147,10 +149,12 @@ Razorpay **secret** or the webhook secret here.
 
 ## 3. Infrastructure
 
-- **There is no CI/CD.** Neither repo has `.github/workflows`, and there is no
-  `Dockerfile`, `Procfile` or `vercel.json`. Deployment is manual today, and
-  nothing runs the test suites automatically. The backend and e2e suites only
-  run when someone runs them.
+- **CI runs on every push** (`.github/workflows/ci.yml` in both repos): backend
+  tests plus a boot of the production image, and the web build plus the e2e suite
+  against backend `master`. **Deployment is still manual.**
+- **Backend image:** `Dockerfile` at the backend root. It listens on `$PORT` and
+  answers `/actuator/health`, so Railway can use it as is. The web app needs no
+  image on Vercel.
 - **Observability is configured but unproven.** Sentry (both repos) and PostHog
   (web) are wired and inert until their keys are set. Nothing has ever reported
   a real event, so treat the first deploy as the test: throw one error and
@@ -159,8 +163,10 @@ Razorpay **secret** or the webhook secret here.
   browser `PUT` (program cover uploads) and `GET` (progress photos) from the
   frontend origin.
 - **Database** is Supabase Postgres. Liquibase runs on boot; changesets `013`,
-  `020` and `023` are seed data marked `context="local"` and — verified in
-  `db.changelog-master.xml` — will not run outside local dev.
+  `020` and `023` are demo data marked `context="local"`. Until 2026-12-22 no
+  context was configured, so they **would have run in production**; now
+  `application.yml` sets one and CI checks a fresh database has no clients. Any
+  database deployed to before then needs its demo coach and clients removed.
 
 ---
 
@@ -223,7 +229,6 @@ Eight dead nav entries is a lot for a product someone is paying ₹999+/month fo
    off (§1.3, §2)
 4. Deploy, then work through §4 — the four things nobody has seen work
 5. Decide what to do about §5 before inviting the first paying coach
-6. Point the Android release build at the real host (§1.5) if shipping the app
 
 Related: `PROGRESS.md` (feature history and open backlog), and P6 in that file,
 which tracks the §4 items.

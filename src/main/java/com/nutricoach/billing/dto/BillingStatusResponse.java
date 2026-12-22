@@ -13,7 +13,11 @@ public record BillingStatusResponse(
         Coach.SubscriptionTier tier,
         Coach.SubscriptionStatus status,
         Instant trialEndsAt,
+        /** False once a trial or paid period has ended: adding clients and AI return 402. */
+        boolean accessActive,
         ActiveSubscription activeSubscription,
+        /** A plan change the coach has authorised that starts when the current period ends. */
+        ScheduledChange scheduledChange,
         List<InvoiceSummary> invoices
 ) {
     public record ActiveSubscription(
@@ -24,6 +28,12 @@ public record BillingStatusResponse(
             String checkoutUrl,
             Instant currentPeriodStart,
             Instant currentPeriodEnd
+    ) {}
+
+    public record ScheduledChange(
+            String razorpaySubscriptionId,
+            Subscription.PlanTier planTier,
+            Instant startsAt
     ) {}
 
     public record InvoiceSummary(

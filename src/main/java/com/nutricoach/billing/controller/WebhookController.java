@@ -36,17 +36,24 @@ public class WebhookController {
         try {
             JSONObject event = new JSONObject(payload);
             String eventType = event.getString("event");
-            JSONObject entity = event.getJSONObject("payload")
-                    .getJSONObject("subscription")
-                    .getJSONObject("entity");
+            JSONObject subscription = event.getJSONObject("payload").optJSONObject("subscription");
+            if (subscription == null) {
+                // Not ours to handle. Must still be a 200: Razorpay disables a webhook that keeps failing.
+                log.debug("Ignoring Razorpay event without a subscription: {}", eventType);
+                return ResponseEntity.ok().build();
+            }
+            JSONObject entity = subscription.getJSONObject("entity");
+            Instant periodStart = epochOrNull(entity, "current_start");
+            Instant periodEnd   = epochOrNull(entity, "current_end");
 
             log.info("Razorpay webhook: {}", eventType);
 
             switch (eventType) {
+                case "subscription.authenticated" ->
+                        billingService.handleSubscriptionAuthenticated(entity.getString("id"));
+
                 case "subscription.activated" -> {
                     String subId        = entity.getString("id");
-                    Instant periodStart = Instant.ofEpochSecond(entity.optLong("current_start", 0));
-                    Instant periodEnd   = Instant.ofEpochSecond(entity.optLong("current_end", 0));
                     billingService.handleSubscriptionActivated(subId, entity.optString("plan_id"), periodStart, periodEnd);
                 }
                 case "subscription.charged" -> {
@@ -54,7 +61,8 @@ public class WebhookController {
                     JSONObject payment = event.getJSONObject("payload")
                             .getJSONObject("payment")
                             .getJSONObject("entity");
-                    billingService.handlePaymentCaptured(payment.getString("id"), subId, payment.getInt("amount"));
+                    billingService.handlePaymentCaptured(payment.getString("id"), subId, payment.getInt("amount"),
+                            periodStart, periodEnd);
                 }
                 case "subscription.cancelled" ->
                         billingService.handleSubscriptionCancelled(entity.getString("id"));
@@ -70,5 +78,10 @@ public class WebhookController {
         }
 
         return ResponseEntity.ok().build();
+    }
+
+    private static Instant epochOrNull(JSONObject entity, String field) {
+        long seconds = entity.optLong(field, 0);
+        return seconds > 0 ? Instant.ofEpochSecond(seconds) : null;
     }
 }
