@@ -1,6 +1,6 @@
 package com.nutricoach.billing;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.nutricoach.AbstractIntegrationTest;
 import com.nutricoach.billing.entity.Invoice;
 import com.nutricoach.billing.entity.Subscription;

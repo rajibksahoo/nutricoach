@@ -1,6 +1,6 @@
 package com.nutricoach.billing;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.nutricoach.AbstractIntegrationTest;
 import com.nutricoach.billing.entity.Subscription;
 import com.nutricoach.billing.repository.InvoiceRepository;
@@ -14,7 +14,7 @@ import com.razorpay.RazorpayClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -37,7 +37,7 @@ class BillingIntegrationTest extends AbstractIntegrationTest {
 
     // Dev mode is true in application-test.yml — RazorpayClient bean won't make real calls.
     // We still declare MockBean so Spring doesn't fail if the bean needs overriding.
-    @MockBean RazorpayClient razorpayClient;
+    @MockitoBean RazorpayClient razorpayClient;
 
     private String jwt;
     private Coach coach;

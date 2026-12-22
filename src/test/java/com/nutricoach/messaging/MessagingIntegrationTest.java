@@ -1,6 +1,6 @@
 package com.nutricoach.messaging;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.nutricoach.AbstractIntegrationTest;
 import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;
@@ -13,7 +13,7 @@ import com.nutricoach.notifications.entity.NotificationLog;
 import com.nutricoach.notifications.repository.NotificationLogRepository;
 import com.nutricoach.notifications.service.WatiService;
 import com.nutricoach.common.exception.NutriCoachException;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,7 +40,7 @@ class MessagingIntegrationTest extends AbstractIntegrationTest {
     @Autowired CoachRepository coachRepository;
     @Autowired ClientRepository clientRepository;
     @Autowired MessageRepository messageRepository;
-    @SpyBean WatiService watiService;
+    @MockitoSpyBean WatiService watiService;
     @Autowired NotificationLogRepository notificationLogRepository;
     @Autowired JwtService jwtService;
 

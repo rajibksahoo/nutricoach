@@ -31,7 +31,7 @@ The API is available at `http://localhost:8080`.
 
 ### Swagger UI
 
-Open `http://localhost:8080/swagger-ui.html` to browse and try all endpoints interactively.
+Open `http://localhost:8080/swagger-ui.html` to browse and try all endpoints interactively (local profile only).
 
 **To authenticate in Swagger:**
 1. Call `POST /api/v1/auth/demo-login` (see below)

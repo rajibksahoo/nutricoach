@@ -1,7 +1,7 @@
 package com.nutricoach.library;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.nutricoach.AbstractIntegrationTest;
 import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;

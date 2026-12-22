@@ -1,8 +1,8 @@
 package com.nutricoach.ai.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import com.nutricoach.ai.entity.AiJob;
 import com.nutricoach.ai.repository.AiJobRepository;
 import com.nutricoach.client.entity.Client;
