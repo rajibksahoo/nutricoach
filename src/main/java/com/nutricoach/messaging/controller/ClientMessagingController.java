@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,11 +31,12 @@ public class ClientMessagingController {
     private final SecurityUtils securityUtils;
 
     @GetMapping
-    @Operation(summary = "Get chat thread", description = "Returns all messages with the coach (oldest first). Also marks coach messages as read.")
-    public ResponseEntity<ApiResponse<List<MessageResponse>>> getMessages() {
+    @Operation(summary = "Get chat thread", description = "Returns all messages with the coach (oldest first). Also marks coach messages as read. Pass `after` to get only newer messages.")
+    public ResponseEntity<ApiResponse<List<MessageResponse>>> getMessages(
+            @RequestParam(required = false) Instant after) {
         UUID clientId = securityUtils.getCurrentClientId();
         UUID coachId  = securityUtils.getCurrentCoachIdFromToken();
-        return ResponseEntity.ok(ApiResponse.ok(messageService.getMessagesForClient(clientId, coachId)));
+        return ResponseEntity.ok(ApiResponse.ok(messageService.getMessagesForClient(clientId, coachId, after)));
     }
 
     @PostMapping

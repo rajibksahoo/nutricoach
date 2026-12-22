@@ -16,8 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -31,10 +34,16 @@ public class MessageService {
     /** Returns all clients for a coach as conversations, sorted by most recent message (clients with no messages appear last). */
     @Transactional(readOnly = true)
     public List<ConversationSummaryResponse> getConversations(UUID coachId) {
-        List<Client> clients = clientRepository.findByCoachIdAndDeletedAtIsNull(coachId);
+        // Open inboxes poll this, so it is three queries however many clients there are.
+        Map<UUID, Message> latest = messageRepository.findLatestPerClient(coachId).stream()
+                .collect(Collectors.toMap(Message::getClientId, Function.identity()));
+        Map<UUID, Long> unread = messageRepository.findUnreadConversations(coachId).stream()
+                .collect(Collectors.toMap(MessageRepository.UnreadConversation::getClientId,
+                        MessageRepository.UnreadConversation::getUnreadCount));
 
-        return clients.stream()
-                .map(client -> buildSummary(coachId, client))
+        return clientRepository.findByCoachIdAndDeletedAtIsNull(coachId).stream()
+                .map(client -> toSummary(client, Optional.ofNullable(latest.get(client.getId())),
+                        unread.getOrDefault(client.getId(), 0L)))
                 .sorted(Comparator.comparing(
                         ConversationSummaryResponse::lastMessageAt,
                         Comparator.nullsLast(Comparator.reverseOrder())
@@ -79,12 +88,18 @@ public class MessageService {
         return response;
     }
 
-    /** Client opens their thread: fetch messages + mark coach's messages as read. */
+    /**
+     * Client opens their thread: fetch messages + mark coach's messages as read.
+     *
+     * @param after only messages sent later than this, or null for the whole thread
+     */
     @Transactional
-    public List<MessageResponse> getMessagesForClient(UUID clientId, UUID coachId) {
+    public List<MessageResponse> getMessagesForClient(UUID clientId, UUID coachId, Instant after) {
         messageRepository.markCoachMessagesAsRead(coachId, clientId, Instant.now());
-        return messageRepository.findByCoachIdAndClientIdOrderByCreatedAtAsc(coachId, clientId)
-                .stream()
+        List<Message> messages = after == null
+                ? messageRepository.findByCoachIdAndClientIdOrderByCreatedAtAsc(coachId, clientId)
+                : messageRepository.findByCoachIdAndClientIdAndCreatedAtAfterOrderByCreatedAtAsc(coachId, clientId, after);
+        return messages.stream()
                 .map(messageMapper::toResponse)
                 .toList();
     }
@@ -103,11 +118,7 @@ public class MessageService {
 
     // ── private helpers ───────────────────────────────────────────────────────
 
-    private ConversationSummaryResponse buildSummary(UUID coachId, Client client) {
-        Optional<Message> latest =
-                messageRepository.findLatestByCoachIdAndClientId(coachId, client.getId());
-        long unread = messageRepository.countUnreadByCoachIdAndClientId(coachId, client.getId());
-
+    private ConversationSummaryResponse toSummary(Client client, Optional<Message> latest, long unread) {
         return new ConversationSummaryResponse(
                 client.getId(),
                 client.getName(),
