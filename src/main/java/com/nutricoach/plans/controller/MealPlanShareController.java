@@ -43,6 +43,9 @@ public class MealPlanShareController {
 
         MealPlan plan = mealPlanRepository.findByIdAndCoachIdAndDeletedAtIsNull(planId, coachId)
                 .orElseThrow(() -> NutriCoachException.notFound("Meal plan not found"));
+        if (plan.getClientId() == null) {
+            throw NutriCoachException.badRequest("Assign this plan to a client before sharing it");
+        }
 
         Client client = clientRepository.findByIdAndCoachIdAndDeletedAtIsNull(plan.getClientId(), coachId)
                 .orElseThrow(() -> NutriCoachException.notFound("Client not found"));

@@ -35,7 +35,7 @@ public class ClientMealPlanController {
     public ResponseEntity<ApiResponse<List<MealPlanSummaryResponse>>> list() {
         UUID clientId = securityUtils.getCurrentClientId();
         UUID coachId  = securityUtils.getCurrentCoachIdFromToken();
-        return ResponseEntity.ok(ApiResponse.ok(mealPlanService.listPlans(clientId, coachId)));
+        return ResponseEntity.ok(ApiResponse.ok(mealPlanService.listPlansForClient(clientId, coachId)));
     }
 
     @GetMapping("/{planId}")

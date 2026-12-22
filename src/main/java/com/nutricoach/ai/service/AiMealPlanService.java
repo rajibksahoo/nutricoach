@@ -193,7 +193,7 @@ public class AiMealPlanService {
                     .build();
 
             MealPlan saved = mealPlanRepository.save(mealPlan);
-            PersistResult result = persistDays(root, saved.getId());
+            PersistResult result = persistDays(root, saved.getId(), job.getCoachId());
 
             job.setStatus(AiJob.Status.COMPLETED);
             job.setCompletedAt(Instant.now());
@@ -232,8 +232,8 @@ public class AiMealPlanService {
      * gave it plus the model macros, and is counted in {@code unmatchedCount} so
      * the coach knows what to review.
      */
-    private PersistResult persistDays(JsonNode root, UUID planId) {
-        Map<String, FoodItem> foodsByName = buildFoodIndex();
+    private PersistResult persistDays(JsonNode root, UUID planId, UUID coachId) {
+        Map<String, FoodItem> foodsByName = buildFoodIndex(coachId);
 
         int dayCount = 0, mealCount = 0, itemCount = 0, unmatched = 0;
 
@@ -256,6 +256,7 @@ public class AiMealPlanService {
                         .build());
                 mealCount++;
 
+                int itemOrder = 0;
                 for (JsonNode itemNode : mealNode.path("items")) {
                     String foodName = itemNode.path("foodItemName").asText("").trim();
                     if (foodName.isEmpty()) continue;
@@ -266,7 +267,8 @@ public class AiMealPlanService {
                     MealItem.MealItemBuilder item = MealItem.builder()
                             .mealId(meal.getId())
                             .quantityGrams(grams)
-                            .quantityUnit("g");
+                            .quantityUnit("g")
+                            .sequenceOrder(itemOrder++);
 
                     if (food != null) {
                         BigDecimal factor = grams.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
@@ -311,9 +313,9 @@ public class AiMealPlanService {
      * dependent on row order, and happens to favour the cooked form, which is
      * what a meal plan means. The coach can still correct the item.
      */
-    private Map<String, FoodItem> buildFoodIndex() {
+    private Map<String, FoodItem> buildFoodIndex(UUID coachId) {
         Map<String, FoodItem> index = new HashMap<>();
-        List<FoodItem> foods = new ArrayList<>(foodItemRepository.findAll());
+        List<FoodItem> foods = new ArrayList<>(foodItemRepository.findAvailableTo(coachId));
         foods.sort(Comparator.comparing(FoodItem::getName, String.CASE_INSENSITIVE_ORDER));
         for (FoodItem food : foods) {
             String full = food.getName().toLowerCase(Locale.ROOT).trim();

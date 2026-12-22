@@ -17,5 +17,8 @@ public record FoodItemResponse(
         BigDecimal carbsPer100g,
         BigDecimal fatPer100g,
         BigDecimal fiberPer100g,
-        FoodItem.Source source
+        FoodItem.Source source,
+        /** Everyday portion, e.g. "roti" = 40 g. Null when the food is normally weighed. */
+        String servingUnit,
+        BigDecimal servingGrams
 ) {}

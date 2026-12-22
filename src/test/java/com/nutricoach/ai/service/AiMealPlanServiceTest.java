@@ -161,7 +161,7 @@ class AiMealPlanServiceTest {
 
         // The stub response is now persisted as real days/meals/items, so those
         // saves must return entities carrying ids.
-        when(foodItemRepository.findAll()).thenReturn(java.util.List.of());
+        when(foodItemRepository.findAvailableTo(any())).thenReturn(java.util.List.of());
         when(dayRepository.save(any(MealPlanDay.class))).thenAnswer(inv -> {
             MealPlanDay d = inv.getArgument(0);
             setId(d, UUID.randomUUID());

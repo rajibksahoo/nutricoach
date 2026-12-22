@@ -34,6 +34,17 @@ public class MealItem extends BaseEntity {
     @Column(name = "quantity_unit", nullable = false, length = 20)
     private String quantityUnit = "g";
 
+    /** The portion as the coach wrote it, e.g. 2 + "roti". Both null when written in grams. */
+    @Column(name = "serving_quantity", precision = 6, scale = 2)
+    private BigDecimal servingQuantity;
+
+    @Column(name = "serving_unit", length = 30)
+    private String servingUnit;
+
+    @Builder.Default
+    @Column(name = "sequence_order", nullable = false)
+    private int sequenceOrder = 0;
+
     @Column
     private Integer calories;
 

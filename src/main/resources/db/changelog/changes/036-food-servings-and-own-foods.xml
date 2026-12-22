@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- coach_id null = built-in food every coach sees; set = that coach's own food. -->
+    <changeSet id="036-food-items-coach-and-serving" author="nutricoach">
+        <addColumn tableName="food_items">
+            <column name="coach_id" type="uuid">
+                <constraints foreignKeyName="fk_food_items_coach" references="coaches(id)"/>
+            </column>
+            <column name="serving_unit" type="varchar(30)"/>
+            <column name="serving_grams" type="numeric(7,2)"/>
+            <column name="deleted_at" type="timestamptz"/>
+        </addColumn>
+        <createIndex tableName="food_items" indexName="idx_food_items_coach_id">
+            <column name="coach_id"/>
+        </createIndex>
+        <sql>
+            ALTER TABLE food_items ADD CONSTRAINT chk_food_items_serving
+                CHECK ((serving_unit IS NULL) = (serving_grams IS NULL));
+        </sql>
+        <rollback>
+            <sql>ALTER TABLE food_items DROP CONSTRAINT chk_food_items_serving;</sql>
+            <dropIndex tableName="food_items" indexName="idx_food_items_coach_id"/>
+            <dropColumn tableName="food_items" columnName="coach_id"/>
+            <dropColumn tableName="food_items" columnName="serving_unit"/>
+            <dropColumn tableName="food_items" columnName="serving_grams"/>
+            <dropColumn tableName="food_items" columnName="deleted_at"/>
+        </rollback>
+    </changeSet>
+
+    <!-- Typical home portions; 1 katori = 150 ml. Foods left out (raw vegetables, flours, paneer, -->
+    <!-- chicken, fish) are normally weighed, so they stay in grams.                              -->
+    <changeSet id="036-seed-food-servings" author="nutricoach">
+        <sql>
+            UPDATE food_items f SET serving_unit = v.unit, serving_grams = v.grams, updated_at = now()
+            FROM (VALUES
+                ('Basmati Rice (cooked)', 'katori', 150), ('Brown Rice (cooked)', 'katori', 150),
+                ('Chapati / Roti (cooked)', 'roti', 40), ('Makki Ki Roti', 'roti', 60),
+                ('Thepla', 'piece', 40), ('Puran Poli', 'piece', 70), ('Dal Baati (baked)', 'piece', 60),
+                ('Poha (cooked)', 'katori', 100), ('Upma (cooked)', 'katori', 150),
+                ('Oats', 'katori', 40),
+                ('Idli (steamed)', 'idli', 40), ('Plain Dosa (cooked)', 'dosa', 80), ('Dhokla (steamed)', 'piece', 40),
+                ('Toor Dal (cooked)', 'katori', 150), ('Moong Dal (cooked)', 'katori', 150),
+                ('Chana Dal (cooked)', 'katori', 150), ('Masoor Dal (cooked)', 'katori', 150),
+                ('Urad Dal (cooked)', 'katori', 150), ('Rajma / Kidney Beans (cooked)', 'katori', 150),
+                ('Chickpeas / Kabuli Chana (cooked)', 'katori', 150), ('Sambar (cooked)', 'katori', 150),
+                ('Moong Sprouts (raw)', 'katori', 75), ('Sarson Ka Saag (cooked)', 'katori', 150),
+                ('Egg (whole, raw)', 'egg', 50),
+                ('Tomato', 'piece', 100), ('Onion', 'piece', 100), ('Potato', 'piece', 120),
+                ('Sweet Potato (Shakarkandi)', 'piece', 130), ('Carrot', 'piece', 60), ('Cucumber', 'piece', 200),
+                ('Banana', 'piece', 100), ('Mango (Alphonso)', 'piece', 200), ('Apple', 'piece', 150),
+                ('Guava (Amrood)', 'piece', 100), ('Orange (Santra)', 'piece', 130), ('Chickoo / Sapodilla', 'piece', 100),
+                ('Papaya', 'katori', 150), ('Pomegranate (Anar)', 'katori', 100),
+                ('Watermelon (Tarbooz)', 'katori', 150), ('Grapes (Angoor)', 'katori', 100),
+                ('Full Cream Milk (cow)', 'glass', 200), ('Toned Milk', 'glass', 200), ('Skimmed Milk', 'glass', 200),
+                ('Curd / Yogurt (full fat)', 'katori', 150), ('Low-Fat Curd', 'katori', 150),
+                ('Ghee (clarified butter)', 'tsp', 5), ('Butter', 'tsp', 5), ('Coconut Oil', 'tsp', 5), ('Mustard Oil', 'tsp', 5),
+                ('Groundnuts / Peanuts (roasted)', 'handful', 30), ('Roasted Chana (whole)', 'handful', 30),
+                ('Almonds (Badam)', 'piece', 1.2), ('Cashews (Kaju)', 'piece', 1.6), ('Walnuts (Akhrot)', 'piece', 4),
+                ('Flaxseeds (Alsi)', 'tbsp', 10), ('Chia Seeds', 'tbsp', 12),
+                ('Coconut Water (tender)', 'glass', 200), ('Green Tea (brewed)', 'cup', 200),
+                ('Turmeric Powder (Haldi)', 'tsp', 3), ('Cumin Seeds (Jeera)', 'tsp', 2), ('Coriander Powder (Dhania)', 'tsp', 2)
+            ) AS v(name, unit, grams)
+            WHERE f.name = v.name AND f.coach_id IS NULL;
+        </sql>
+        <rollback>
+            <sql>UPDATE food_items SET serving_unit = NULL, serving_grams = NULL WHERE coach_id IS NULL;</sql>
+        </rollback>
+    </changeSet>
+
+    <!-- 012 stored the macros of one idli as if they were per 100 g, so "3 idli" came to 70 kcal. -->
+    <!-- Replaced with the USDA per-100 g values for steamed idli.                                 -->
+    <changeSet id="036-fix-idli-macros" author="nutricoach">
+        <sql>
+            UPDATE food_items SET calories_per_100g = 128, protein_per_100g = 6.36, carbs_per_100g = 25,
+                                  fat_per_100g = 0.35, updated_at = now()
+            WHERE name = 'Idli (steamed)' AND coach_id IS NULL;
+        </sql>
+        <rollback>
+            <sql>
+                UPDATE food_items SET calories_per_100g = 58, protein_per_100g = 2, carbs_per_100g = 11.9, fat_per_100g = 0.4
+                WHERE name = 'Idli (steamed)' AND coach_id IS NULL;
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

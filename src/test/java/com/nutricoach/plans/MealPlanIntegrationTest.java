@@ -90,9 +90,9 @@ class MealPlanIntegrationTest extends AbstractIntegrationTest {
         jwt = jwtService.generateToken(coach.getPhone(), coach.getId(), "ROLE_COACH");
 
         // Use a seeded food item (rice) for item-addition tests
-        foodItemId = foodItemRepository.search("Basmati Rice", null, null)
+        foodItemId = foodItemRepository.search(null, "Basmati Rice", null, null)
                 .stream().findFirst()
-                .or(() -> foodItemRepository.search("rice", null, null).stream().findFirst())
+                .or(() -> foodItemRepository.search(null, "rice", null, null).stream().findFirst())
                 .orElseThrow(() -> new IllegalStateException("Seed food item not found"))
                 .getId();
     }

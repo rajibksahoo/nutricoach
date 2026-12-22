@@ -11,6 +11,9 @@ public record MealItemResponse(
         boolean custom,
         BigDecimal quantityGrams,
         String quantityUnit,
+        /** The portion as written, e.g. 2 + "roti". Null when written in grams. */
+        BigDecimal servingQuantity,
+        String servingUnit,
         Integer calories,
         BigDecimal proteinG,
         BigDecimal carbsG,

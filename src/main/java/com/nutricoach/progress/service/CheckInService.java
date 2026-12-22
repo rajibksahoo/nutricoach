@@ -31,7 +31,7 @@ public class CheckInService {
         requireClientOwned(clientId, coachId);
 
         if (req.mealPlanId() != null) {
-            mealPlanRepository.findByIdAndCoachIdAndDeletedAtIsNull(req.mealPlanId(), coachId)
+            mealPlanRepository.findByIdAndClientIdAndCoachIdAndDeletedAtIsNull(req.mealPlanId(), clientId, coachId)
                     .orElseThrow(() -> NutriCoachException.notFound("Meal plan not found"));
         }
 
