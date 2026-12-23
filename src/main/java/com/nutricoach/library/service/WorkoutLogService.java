@@ -69,7 +69,7 @@ public class WorkoutLogService {
     public List<String> replaceSets(ClientWorkoutCompletion completion, WorkoutResponse workout, List<LogSetRequest> sets) {
         UUID coachId = completion.getCoachId();
         Map<UUID, UUID> exerciseByLine = lines(workout).stream()
-                .collect(Collectors.toMap(SectionExerciseResponse::id, SectionExerciseResponse::exerciseId));
+                .collect(Collectors.toMap(p -> p.exercise().id(), p -> p.exercise().exerciseId()));
 
         // Sets for a line the coach has removed since are kept: the client can no longer see or resend them.
         Set<UUID> replaced = new HashSet<>(exerciseByLine.keySet());
@@ -188,7 +188,7 @@ public class WorkoutLogService {
                 .findAllById(completions.stream().map(ClientWorkoutCompletion::getWorkoutId).distinct().toList()).stream()
                 .filter(w -> w.getCoachId().equals(coachId))
                 .collect(Collectors.toMap(Workout::getId, Function.identity()));
-        Map<UUID, List<SectionExerciseResponse>> plans = workouts.values().stream()
+        Map<UUID, List<PlannedLine>> plans = workouts.values().stream()
                 .filter(w -> w.getDeletedAt() == null)
                 .collect(Collectors.toMap(Workout::getId, w -> lines(workoutService.get(w.getId(), coachId))));
 
@@ -201,15 +201,16 @@ public class WorkoutLogService {
     }
 
     /** In the order of the workout, including anything skipped, then lines the coach has removed since. */
-    private List<LoggedExercise> loggedExercises(List<SectionExerciseResponse> plan, List<ClientWorkoutSet> sets,
+    private List<LoggedExercise> loggedExercises(List<PlannedLine> plan, List<ClientWorkoutSet> sets,
                                                  Map<UUID, String> names) {
         if (sets.isEmpty()) return List.of();
         Map<UUID, List<ClientWorkoutSet>> byLine = sets.stream().collect(Collectors.groupingBy(
                 ClientWorkoutSet::getSectionExerciseId, LinkedHashMap::new, Collectors.toList()));
         List<LoggedExercise> out = new ArrayList<>();
-        for (SectionExerciseResponse line : plan) {
+        for (PlannedLine planned : plan) {
+            SectionExerciseResponse line = planned.exercise();
             List<ClientWorkoutSet> done = byLine.remove(line.id());
-            out.add(new LoggedExercise(line.exerciseId(), line.exerciseName(), line.sets(), WorkoutTargets.of(line),
+            out.add(new LoggedExercise(line.exerciseId(), line.exerciseName(), planned.sets(), WorkoutTargets.of(line),
                     done == null ? List.of() : done.stream().map(mapper::toLoggedSet).toList()));
         }
         byLine.values().forEach(done -> out.add(new LoggedExercise(
@@ -218,8 +219,11 @@ public class WorkoutLogService {
         return out;
     }
 
-    private static List<SectionExerciseResponse> lines(WorkoutResponse workout) {
-        return workout.sections().stream().flatMap(s -> s.exercises().stream()).toList();
+    private record PlannedLine(SectionExerciseResponse exercise, Integer sets) {}
+
+    private static List<PlannedLine> lines(WorkoutResponse workout) {
+        return workout.sections().stream().flatMap(s -> s.exercises().stream()
+                .map(ex -> new PlannedLine(ex, WorkoutTargets.plannedSets(s, ex)))).toList();
     }
 
     /** Deleted exercises included: a log keeps the name it was done under. */

@@ -253,8 +253,8 @@ public class PortalWorkoutService {
 
     private static ClientScheduledWorkoutResponse toResponse(Slot slot, WorkoutResponse workout, boolean completed) {
         List<ClientWorkoutLineResponse> lines = workout.sections().stream()
-                .flatMap(s -> s.exercises().stream())
-                .map(ex -> new ClientWorkoutLineResponse(ex.exerciseName(), ex.sets(), WorkoutTargets.of(ex)))
+                .flatMap(s -> s.exercises().stream().map(ex -> new ClientWorkoutLineResponse(
+                        ex.exerciseName(), WorkoutTargets.plannedSets(s, ex), WorkoutTargets.of(ex))))
                 .toList();
         return new ClientScheduledWorkoutResponse(slot.date(),
                 slot.program() == null ? null : slot.program().getId(),

@@ -40,9 +40,14 @@ final class WorkoutTargets {
         return label.toString();
     }
 
-    /** In a block done in rounds, one set per round. */
+    /** What the coach planned: in a block done in rounds, one set per round. Null when they set nothing. */
+    static Integer plannedSets(WorkoutSectionResponse s, SectionExerciseResponse ex) {
+        return s.format() != Format.STRAIGHT && s.rounds() != null ? s.rounds() : ex.sets();
+    }
+
+    /** How many sets to offer the client. */
     static int setCount(WorkoutSectionResponse s, SectionExerciseResponse ex) {
-        Integer sets = s.format() != Format.STRAIGHT && s.rounds() != null ? s.rounds() : ex.sets();
+        Integer sets = plannedSets(s, ex);
         return sets == null ? 1 : Math.clamp(sets, 1, 50);
     }
 }

@@ -266,6 +266,8 @@ class WorkoutLoggingIntegrationTest extends AbstractIntegrationTest {
         session(workoutId, TODAY)
                 .andExpect(jsonPath("$.data.sections[0].formatLabel").value("Superset · 4 rounds"))
                 .andExpect(jsonPath("$.data.sections[0].exercises[*].setCount").value(contains(4, 4)));
+        mockMvc.perform(auth(get("/api/v1/portal/workouts"), clientJwt))
+                .andExpect(jsonPath("$.data[0].exercises[*].sets").value(contains(4, 4)));
 
         as(coachJwt, put("/api/v1/library/workout-sections/{id}", sectionId),
                 "{\"format\":\"AMRAP\",\"rounds\":0,\"durationSeconds\":720}").andExpect(status().isOk());

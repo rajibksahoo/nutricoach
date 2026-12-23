@@ -320,29 +320,30 @@ Written from the code on `master` in all three repos and Everfit's own feature
 and pricing pages. This is the active backlog; the 2026-06-11 one below it is
 mostly closed. Numbers are stable IDs, so keep them when items are reordered.
 
-**The main gap:** a client can read a workout and tap "Mark done", and nothing
-else. Everything a coach would review afterwards is missing.
+**Workout experience (1 to 8): built 2026-12-23** on `feat/workout-logging` in all
+three repos, not merged yet. Still open from it: 144 of the 187 built-in exercises
+have written instructions but no video.
 
 ### Suggested order
 
-1. Workout experience: 1, 2, 3, 4, 5, 7. Start with 1, the data already exists. Finish this before the Android release.
+1. ~~Workout experience: 1 to 8.~~ Done, see above.
 2. Check-ins and chat: 9, 10, 12, 13
 3. Client payments: 16
 4. Coach on a phone, installable portal: 14, 15
-5. Remaining must-haves: 6, 8, 11
+5. Remaining must-have: 11
 
 ### Must have
 
 **Workouts**
 
-- [ ] **1. Exercise videos and instructions for clients.** Video, rest and notes are saved, but `ClientWorkoutLineResponse` only carries name, sets and target. Section names are dropped too. Web portal and Android.
-- [ ] **2. Set-by-set logging.** Weight, reps and effort per set. `client_workout_completions` only stores that a workout was done.
-- [ ] **3. Exercise history and personal bests**, for client and coach. Needs 2.
-- [ ] **4. Guided workout screen with a rest timer.** Web portal and Android.
-- [ ] **5. Built-in exercise library.** A new coach starts with zero exercises: the 10 seeded ones are local-only or added by a manual script. Everfit has 1,000+ with videos.
-- [ ] **6. Supersets, circuits, intervals, AMRAP/EMOM, tempo and RPE** in the workout builder. It has sets, reps, time, rest and weight.
-- [ ] **7. Completing a missed workout.** `PortalWorkoutService.listUpcoming` starts at today, so yesterday's workout disappears and cannot be marked done.
-- [ ] **8. Changing a program for one client.** Assignments read the program live, so an edit changes it for everyone assigned. Meal plans already copy on assign.
+- [x] **1. Exercise videos and instructions for clients.** Video, rest and notes are saved, but `ClientWorkoutLineResponse` only carries name, sets and target. Section names are dropped too. Web portal and Android.
+- [x] **2. Set-by-set logging.** Weight, reps and effort per set. `client_workout_completions` only stores that a workout was done.
+- [x] **3. Exercise history and personal bests**, for client and coach. Needs 2.
+- [x] **4. Guided workout screen with a rest timer.** Web portal and Android.
+- [x] **5. Built-in exercise library.** A new coach starts with zero exercises: the 10 seeded ones are local-only or added by a manual script. Everfit has 1,000+ with videos.
+- [x] **6. Supersets, circuits, intervals, AMRAP/EMOM, tempo and RPE** in the workout builder. It has sets, reps, time, rest and weight.
+- [x] **7. Completing a missed workout.** `PortalWorkoutService.listUpcoming` starts at today, so yesterday's workout disappears and cannot be marked done.
+- [x] **8. Changing a program for one client.** Assignments read the program live, so an edit changes it for everyone assigned. Meal plans already copy on assign.
 
 **Check-ins and progress**
 
