@@ -27,8 +27,8 @@ The paragraphs around this one describe the September decision.
 
 - [ ] Check the drafted serving weights (1 roti = 40 g, 1 katori dal = 150 g, …) on Library → Foods
 - [ ] Check the 40 drafted meals (amounts and recipes) on Library → Meals
-- [ ] Check the 62 meals added 2026-12-23 from the "60+ Flexible Dieting Recipes" book (Ekansh Taneja), and settle
-      whether we may ship them: dishes and amounts are from the book, the steps are ours, macros come from our foods
+- [ ] Check the 62 meals added 2026-12-23 from the "60+ Flexible Dieting Recipes" book (Ekansh Taneja): dishes and
+      amounts are from the book, the steps are ours, macros come from our foods
 
 **What it does not mean:** nutrition is not dropped. The per-client meal plan
 builder and AI generation stay, and they are a genuine differentiator against
