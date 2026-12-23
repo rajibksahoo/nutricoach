@@ -2,6 +2,8 @@ package com.nutricoach.progress.controller;
 
 import com.nutricoach.common.response.ApiResponse;
 import com.nutricoach.common.security.SecurityUtils;
+import com.nutricoach.forms.dto.CheckInQuestionsResponse;
+import com.nutricoach.forms.service.ClientFormService;
 import com.nutricoach.progress.dto.CheckInResponse;
 import com.nutricoach.progress.dto.CreateCheckInRequest;
 import com.nutricoach.progress.service.CheckInService;
@@ -27,10 +29,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('CLIENT')")
 @SecurityRequirement(name = "bearerAuth")
-@Tag(name = "Client Portal — Check-ins", description = "Read-only check-in history for clients")
+@Tag(name = "Client Portal — Check-ins", description = "A client's own check-ins")
 public class ClientCheckInController {
 
     private final CheckInService checkInService;
+    private final ClientFormService clientFormService;
     private final SecurityUtils securityUtils;
 
     @GetMapping
@@ -41,17 +44,20 @@ public class ClientCheckInController {
         return ResponseEntity.ok(ApiResponse.ok(checkInService.getHistory(clientId, coachId)));
     }
 
+    @GetMapping("/questions")
+    @Operation(summary = "Get my coach's check-in questions", description = "Asked on top of adherence and notes. Often empty.")
+    public ResponseEntity<ApiResponse<CheckInQuestionsResponse>> getQuestions() {
+        return ResponseEntity.ok(ApiResponse.ok(clientFormService.checkInQuestions(
+                securityUtils.getCurrentClientId(), securityUtils.getCurrentCoachIdFromToken())));
+    }
+
     @PostMapping
     @Operation(summary = "Submit a check-in", description = "Creates a check-in for the authenticated client")
     public ResponseEntity<ApiResponse<CheckInResponse>> create(
             @Valid @RequestBody CreateCheckInRequest request) {
         UUID clientId = securityUtils.getCurrentClientId();
         UUID coachId  = securityUtils.getCurrentCoachIdFromToken();
-        // Clients may not author coach notes — strip the field before it reaches the service.
-        CreateCheckInRequest sanitized = new CreateCheckInRequest(
-                request.checkInDate(), request.mealPlanId(),
-                request.adherencePercent(), request.clientNotes(), null);
-        CheckInResponse checkIn = checkInService.create(clientId, coachId, sanitized);
+        CheckInResponse checkIn = checkInService.submit(clientId, coachId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Check-in submitted", checkIn));
     }
 }

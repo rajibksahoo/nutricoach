@@ -72,7 +72,7 @@ class WorkoutLoggingIntegrationTest extends AbstractIntegrationTest {
         session(workoutId, TODAY).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.workoutName").value("Leg Day"))
                 .andExpect(jsonPath("$.data.completed").value(false))
-                .andExpect(jsonPath("$.data.sections[0].formatLabel").isEmpty())
+                .andExpect(jsonPath("$.data.sections[0].formatLabel").doesNotExist())
                 .andExpect(jsonPath("$.data.sections[0].exercises[0].name").value("My Squat"))
                 .andExpect(jsonPath("$.data.sections[0].exercises[0].videoUrl").value("https://youtu.be/8PMjqgR8Wa8"))
                 .andExpect(jsonPath("$.data.sections[0].exercises[0].instructions").value("Sit down between your hips"))
@@ -121,7 +121,7 @@ class WorkoutLoggingIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data[0].exercises[0].plannedSets").value(3))
                 .andExpect(jsonPath("$.data[0].exercises[0].target").value("60kg x 10"))
                 .andExpect(jsonPath("$.data[0].exercises[1].name").value("My Plank"))
-                .andExpect(jsonPath("$.data[0].exercises[1].plannedSets").isEmpty());
+                .andExpect(jsonPath("$.data[0].exercises[1].plannedSets").doesNotExist());
     }
 
     @Test
@@ -275,7 +275,7 @@ class WorkoutLoggingIntegrationTest extends AbstractIntegrationTest {
 
         // Going back to ordinary sets drops the rounds and the clock.
         as(coachJwt, put("/api/v1/library/workout-sections/{id}", sectionId), "{\"format\":\"STRAIGHT\"}")
-                .andExpect(jsonPath("$.data.durationSeconds").isEmpty());
+                .andExpect(jsonPath("$.data.durationSeconds").doesNotExist());
         as(coachJwt, put("/api/v1/library/workout-sections/{id}", sectionId), "{\"rounds\":51}")
                 .andExpect(status().isBadRequest());
     }
@@ -284,10 +284,10 @@ class WorkoutLoggingIntegrationTest extends AbstractIntegrationTest {
     void exerciseTargets_canBeCleared() throws Exception {
         as(coachJwt, patch("/api/v1/library/workout-sections/{s}/exercises/{e}", sectionId, squatLine),
                 "{\"reps\":0,\"weight\":\"\",\"tempo\":\"\",\"rpe\":0}").andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.exercises[0].reps").isEmpty())
-                .andExpect(jsonPath("$.data.exercises[0].weight").isEmpty())
-                .andExpect(jsonPath("$.data.exercises[0].tempo").isEmpty())
-                .andExpect(jsonPath("$.data.exercises[0].rpe").isEmpty())
+                .andExpect(jsonPath("$.data.exercises[0].reps").doesNotExist())
+                .andExpect(jsonPath("$.data.exercises[0].weight").doesNotExist())
+                .andExpect(jsonPath("$.data.exercises[0].tempo").doesNotExist())
+                .andExpect(jsonPath("$.data.exercises[0].rpe").doesNotExist())
                 .andExpect(jsonPath("$.data.exercises[0].sets").value(3));
     }
 

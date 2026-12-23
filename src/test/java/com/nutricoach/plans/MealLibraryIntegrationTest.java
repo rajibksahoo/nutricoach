@@ -211,7 +211,7 @@ class MealLibraryIntegrationTest extends AbstractIntegrationTest {
         save(plan, everyDay(item)).andExpect(status().isOk());
         call(jwt, get("/api/v1/meal-plans/{id}", plan))
                 .andExpect(jsonPath("$.data.days[0].meals[0].items[0].ingredients").isNotEmpty())
-                .andExpect(jsonPath("$.data.days[0].meals[0].items[0].recipe").isEmpty());
+                .andExpect(jsonPath("$.data.days[0].meals[0].items[0].recipe").doesNotExist());
         item.put("recipe", "x".repeat(4001));
         save(plan, everyDay(item)).andExpect(status().isBadRequest());
     }

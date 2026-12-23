@@ -16,6 +16,9 @@ import com.nutricoach.coach.dto.DashboardOverviewResponse.SubscriptionInfo;
 import com.nutricoach.coach.entity.Coach;
 import com.nutricoach.coach.repository.CoachRepository;
 import com.nutricoach.common.exception.NutriCoachException;
+import com.nutricoach.forms.entity.ClientForm;
+import com.nutricoach.forms.repository.ClientFormRepository;
+import com.nutricoach.forms.service.FormAnswers;
 import com.nutricoach.library.entity.ClientProgramAssignment;
 import com.nutricoach.library.entity.ClientWorkoutSchedule;
 import com.nutricoach.library.entity.ProgramDay;
@@ -87,6 +90,7 @@ public class DashboardOverviewService {
     private final MessageRepository messageRepository;
     private final CheckInRepository checkInRepository;
     private final ProgressLogRepository progressLogRepository;
+    private final ClientFormRepository clientFormRepository;
     private final ClientWorkoutScheduleRepository scheduleRepository;
     private final ClientProgramAssignmentRepository assignmentRepository;
     private final ProgramDayRepository programDayRepository;
@@ -309,7 +313,16 @@ public class DashboardOverviewService {
             String summary = ci.getAdherencePercent() != null
                     ? "Checked in — " + ci.getAdherencePercent() + "% adherence"
                     : "Checked in";
-            items.add(new ActivityItem("CHECK_IN", c.getId(), c.getName(), summary, ci.getCreatedAt()));
+            items.add(new ActivityItem("CHECK_IN", c.getId(), c.getName(),
+                    summary + FormAnswers.alertSummary(ci.getAnswers()), ci.getCreatedAt()));
+        }
+
+        for (ClientForm f : clientFormRepository
+                .findTop15ByCoachIdAndSubmittedAtIsNotNullAndDeletedAtIsNullOrderBySubmittedAtDesc(coachId)) {
+            Client c = clientsById.get(f.getClientId());
+            if (c == null) continue;
+            items.add(new ActivityItem("FORM", c.getId(), c.getName(),
+                    "Filled in " + f.getName() + FormAnswers.alertSummary(f.getAnswers()), f.getSubmittedAt()));
         }
 
         for (ProgressLog p : progressLogRepository.findTop15ByCoachIdOrderByCreatedAtDesc(coachId)) {

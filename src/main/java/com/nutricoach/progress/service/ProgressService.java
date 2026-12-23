@@ -3,7 +3,9 @@ package com.nutricoach.progress.service;
 import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.progress.dto.ClientPhotoResponse;
+import com.nutricoach.progress.dto.ClientPhotoUploadRequest;
 import com.nutricoach.progress.dto.LogProgressRequest;
+import com.nutricoach.progress.dto.PhotoUploadResponse;
 import com.nutricoach.progress.dto.ProgressLogResponse;
 import com.nutricoach.progress.entity.ProgressLog;
 import com.nutricoach.progress.entity.ProgressPhoto;
@@ -16,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -92,6 +96,55 @@ public class ProgressService {
                             photo.getCreatedAt());
                 })
                 .toList();
+    }
+
+    /** The client's own upload. The photo joins that day's entry, so one is created when there is none. */
+    @Transactional
+    public PhotoUploadResponse startPhotoUpload(UUID clientId, UUID coachId, ClientPhotoUploadRequest req) {
+        requireClientOwned(clientId, coachId);
+        ProgressLog log = progressLogRepository
+                .findByClientIdAndCoachIdAndLoggedDate(clientId, coachId, req.loggedDate())
+                .orElseGet(() -> progressLogRepository.save(ProgressLog.builder()
+                        .clientId(clientId)
+                        .coachId(coachId)
+                        .loggedDate(req.loggedDate())
+                        .build()));
+
+        ProgressPhoto.PhotoType type = ProgressPhoto.PhotoType.valueOf(req.photoType());
+        S3Service.PresignedUploadResult upload =
+                s3Service.presignUpload(coachId, log.getId(), type, req.contentType());
+        ProgressPhoto photo = progressPhotoRepository.save(ProgressPhoto.builder()
+                .coachId(coachId)
+                .progressLogId(log.getId())
+                .s3Key(upload.s3Key())
+                .photoType(type)
+                .build());
+        return new PhotoUploadResponse(photo.getId(), upload.uploadUrl(), photo.getS3Key(), type.name());
+    }
+
+    @Transactional
+    public void deletePhoto(UUID clientId, UUID coachId, UUID photoId) {
+        requireClientOwned(clientId, coachId);
+        ProgressPhoto photo = progressPhotoRepository.findByIdAndCoachId(photoId, coachId)
+                .orElseThrow(() -> NutriCoachException.notFound("Photo not found"));
+        ProgressLog log = progressLogRepository.findByIdAndCoachId(photo.getProgressLogId(), coachId)
+                .filter(l -> l.getClientId().equals(clientId))
+                .orElseThrow(() -> NutriCoachException.notFound("Photo not found"));
+
+        s3Service.deleteObject(photo.getS3Key());
+        progressPhotoRepository.delete(photo);
+        progressPhotoRepository.flush();
+
+        // An entry that only existed to hold the photo would stay behind as a blank line in the history.
+        if (isBlank(log) && progressPhotoRepository
+                .findByCoachIdAndProgressLogIdOrderByCreatedAtAsc(coachId, log.getId()).isEmpty()) {
+            progressLogRepository.delete(log);
+        }
+    }
+
+    private static boolean isBlank(ProgressLog log) {
+        return Stream.of(log.getWeightKg(), log.getBodyFatPercent(), log.getWaistCm(), log.getChestCm(),
+                log.getHipCm(), log.getAdherencePercent(), log.getNotes()).allMatch(Objects::isNull);
     }
 
     private void requireClientOwned(UUID clientId, UUID coachId) {

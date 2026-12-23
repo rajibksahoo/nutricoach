@@ -324,13 +324,16 @@ mostly closed. Numbers are stable IDs, so keep them when items are reordered.
 three repos, not merged yet. Still open from it: 144 of the 187 built-in exercises
 have written instructions but no video.
 
+**Check-ins and progress (9 to 11): built 2026-12-23** on `feat/check-ins-forms-habits`
+in all three repos, on top of `feat/workout-logging`, not merged yet. Before going live they
+need the S3 bucket's CORS rule and two more WhatsApp templates (see `GO-LIVE.md`).
+
 ### Suggested order
 
 1. ~~Workout experience: 1 to 8.~~ Done, see above.
-2. Check-ins and chat: 9, 10, 12, 13
+2. ~~Check-ins and progress: 9 to 11.~~ Done, see above. Next: chat and push, 12 and 13
 3. Client payments: 16
 4. Coach on a phone, installable portal: 14, 15
-5. Remaining must-have: 11
 
 ### Must have
 
@@ -347,9 +350,9 @@ have written instructions but no video.
 
 **Check-ins and progress**
 
-- [ ] **9. Progress photos uploaded by the client.** Only the coach has an upload endpoint.
-- [ ] **10. Custom check-in and intake forms**, including a health questionnaire (PAR-Q). Library → Forms is a hidden stub.
-- [ ] **11. Habits and tasks** (steps, water, sleep) with reminders. Library → Habits and the client Tasks tab are hidden stubs.
+- [x] **9. Progress photos uploaded by the client.** Front, side or back, from the portal and the app. Shrunk first, and the location data is dropped.
+- [x] **10. Custom check-in and intake forms**, including a health questionnaire in our own words (the official PAR-Q+ is copyrighted). "Yes" answers are pointed out to the coach.
+- [x] **11. Habits and tasks** (steps, water, sleep) with streaks and an optional 7 pm WhatsApp reminder. Numbers are typed in; reading them from the phone is separate work.
 
 **Communication and access**
 
