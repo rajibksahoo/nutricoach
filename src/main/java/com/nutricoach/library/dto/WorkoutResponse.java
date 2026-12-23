@@ -11,5 +11,7 @@ public record WorkoutResponse(
         Integer estimatedDurationMinutes,
         List<String> tags,
         List<WorkoutSectionResponse> sections,
+        /** Set when this is one client's own copy, not a library workout. */
+        UUID clientId,
         Instant createdAt,
         Instant updatedAt) {}

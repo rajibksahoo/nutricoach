@@ -1,25 +1,35 @@
 package com.nutricoach.library.service;
 
+import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.library.dto.ClientScheduledWorkoutResponse;
 import com.nutricoach.library.dto.ClientWorkoutLineResponse;
+import com.nutricoach.library.dto.CompletedWorkoutResponse;
+import com.nutricoach.library.dto.LogSetRequest;
+import com.nutricoach.library.dto.LoggedSetResponse;
 import com.nutricoach.library.dto.SectionExerciseResponse;
 import com.nutricoach.library.dto.WorkoutResponse;
-import com.nutricoach.common.exception.NutriCoachException;
+import com.nutricoach.library.dto.WorkoutSessionResponse;
+import com.nutricoach.library.dto.WorkoutSessionResponse.SessionExercise;
+import com.nutricoach.library.dto.WorkoutSessionResponse.SessionSection;
 import com.nutricoach.library.entity.ClientProgramAssignment;
 import com.nutricoach.library.entity.ClientWorkoutAssignment;
 import com.nutricoach.library.entity.ClientWorkoutCompletion;
 import com.nutricoach.library.entity.ClientWorkoutSchedule;
+import com.nutricoach.library.entity.Exercise;
 import com.nutricoach.library.entity.Program;
 import com.nutricoach.library.entity.ProgramDay;
 import com.nutricoach.library.repository.ClientProgramAssignmentRepository;
 import com.nutricoach.library.repository.ClientWorkoutAssignmentRepository;
 import com.nutricoach.library.repository.ClientWorkoutCompletionRepository;
 import com.nutricoach.library.repository.ClientWorkoutScheduleRepository;
+import com.nutricoach.library.repository.ExerciseRepository;
 import com.nutricoach.library.repository.ProgramDayRepository;
 import com.nutricoach.library.repository.ProgramRepository;
+import com.nutricoach.library.service.WorkoutLogService.LastTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -30,17 +40,23 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Derives a client's upcoming workouts (date + exercise preview) live from
+ * Derives a client's workouts (date + exercise preview) live from
  * their active program assignments — no materialized schedule rows.
  */
 @Service
 @RequiredArgsConstructor
 public class PortalWorkoutService {
+
+    /** How long a workout the client did not get to stays open. */
+    static final int MISSED_DAYS = 7;
 
     private final ClientProgramAssignmentRepository assignmentRepository;
     private final ProgramRepository programRepository;
@@ -48,100 +64,41 @@ public class PortalWorkoutService {
     private final ClientWorkoutCompletionRepository completionRepository;
     private final ClientWorkoutScheduleRepository scheduleRepository;
     private final ClientWorkoutAssignmentRepository workoutAssignmentRepository;
+    private final ExerciseRepository exerciseRepository;
     private final WorkoutService workoutService;
+    private final WorkoutLogService workoutLogService;
+
+    /** One workout the client was expected to do on one date. */
+    public record PlannedWorkout(UUID workoutId, LocalDate date) {}
+
+    /** A planned workout with where it came from. {@code program} is null for a one-off or anytime workout. */
+    private record Slot(LocalDate date, Program program, UUID workoutId, String notes) {}
 
     /**
      * The (workoutId, date) pairs a client was expected to train on within
      * {@code [from, to]} inclusive — program-derived days plus ad-hoc schedules.
      *
-     * <p>Shared with {@link #listUpcoming}, which is the same expansion bounded
-     * to today onward and enriched with exercise lines. Keeping one expansion
-     * means the Training card and the client's own list can never disagree
-     * about what was planned.
+     * <p>Same expansion as the client's own lists, so the Training card and those
+     * lists can never disagree about what was planned.
      */
     @Transactional(readOnly = true)
     public Set<PlannedWorkout> plannedBetween(UUID clientId, UUID coachId, LocalDate from, LocalDate to) {
-        Set<PlannedWorkout> planned = new HashSet<>();
-
-        for (ClientProgramAssignment a : assignmentRepository
-                .findByCoachIdAndClientIdAndDeletedAtIsNullOrderByAssignedAtDesc(coachId, clientId)) {
-            Program program = programRepository
-                    .findByIdAndCoachIdAndDeletedAtIsNull(a.getProgramId(), coachId).orElse(null);
-            if (program == null) continue;
-
-            LocalDate startDate = a.getStartDate() != null
-                    ? a.getStartDate()
-                    : a.getAssignedAt().atZone(ZoneId.systemDefault()).toLocalDate();
-
-            for (ProgramDay day : programDayRepository.findByProgramIdOrderByDayNumberAsc(program.getId())) {
-                if (day.getWorkoutId() == null) continue;
-                LocalDate date = startDate.plusDays(day.getDayNumber() - 1L);
-                if (date.isBefore(from) || date.isAfter(to)) continue;
-                planned.add(new PlannedWorkout(day.getWorkoutId(), date));
-            }
-        }
-
-        for (ClientWorkoutSchedule sched : scheduleRepository
-                .findByCoachIdAndClientIdAndScheduledDateBetweenAndDeletedAtIsNullOrderByScheduledDateAsc(
-                        coachId, clientId, from, to)) {
-            planned.add(new PlannedWorkout(sched.getWorkoutId(), sched.getScheduledDate()));
-        }
-
-        return planned;
+        return slots(clientId, coachId, from, to).stream()
+                .map(s -> new PlannedWorkout(s.workoutId(), s.date())).collect(Collectors.toSet());
     }
-
-    /** One workout the client was expected to do on one date. */
-    public record PlannedWorkout(UUID workoutId, LocalDate date) {}
 
     @Transactional(readOnly = true)
     public List<ClientScheduledWorkoutResponse> listUpcoming(UUID clientId, UUID coachId) {
-        LocalDate today = LocalDate.now(ZoneId.systemDefault());
-        List<ClientScheduledWorkoutResponse> out = new ArrayList<>();
-        // Cache derived exercise lines per distinct workout to avoid re-fetching.
-        Map<UUID, WorkoutResponse> workoutCache = new HashMap<>();
+        return describe(slots(clientId, coachId, today(), null), clientId, coachId);
+    }
 
-        Set<String> completedKeys = completedKeys(clientId, coachId);
-
-        List<ClientProgramAssignment> assignments = assignmentRepository
-                .findByCoachIdAndClientIdAndDeletedAtIsNullOrderByAssignedAtDesc(coachId, clientId);
-
-        for (ClientProgramAssignment a : assignments) {
-            Program program = programRepository
-                    .findByIdAndCoachIdAndDeletedAtIsNull(a.getProgramId(), coachId)
-                    .orElse(null);
-            if (program == null) continue;
-
-            LocalDate startDate = a.getStartDate() != null
-                    ? a.getStartDate()
-                    : a.getAssignedAt().atZone(ZoneId.systemDefault()).toLocalDate();
-
-            for (ProgramDay day : programDayRepository.findByProgramIdOrderByDayNumberAsc(program.getId())) {
-                if (day.getWorkoutId() == null) continue;
-                LocalDate date = startDate.plusDays(day.getDayNumber() - 1L);
-                if (date.isBefore(today)) continue;
-
-                WorkoutResponse workout = workoutCache.computeIfAbsent(
-                        day.getWorkoutId(), id -> loadWorkout(id, coachId));
-                if (workout == null) continue; // workout deleted but still referenced
-
-                out.add(toResponse(date, program, workout, null, completedKeys));
-            }
-        }
-
-        // One-off workouts the coach put on a date. Skipped when a program already has the same one that day.
-        Set<String> listed = new HashSet<>();
-        out.forEach(w -> listed.add(completionKey(w.workoutId(), w.date())));
-        for (ClientWorkoutSchedule sched : scheduleRepository
-                .findByCoachIdAndClientIdAndScheduledDateGreaterThanEqualAndDeletedAtIsNull(
-                        coachId, clientId, today)) {
-            WorkoutResponse workout = workoutCache.computeIfAbsent(
-                    sched.getWorkoutId(), id -> loadWorkout(id, coachId));
-            if (workout == null || !listed.add(completionKey(workout.id(), sched.getScheduledDate()))) continue;
-            out.add(toResponse(sched.getScheduledDate(), null, workout, sched.getNotes(), completedKeys));
-        }
-
-        out.sort(Comparator.comparing(ClientScheduledWorkoutResponse::date));
-        return out;
+    /** Dated workouts from the last week the client has not done, most recent first. */
+    @Transactional(readOnly = true)
+    public List<ClientScheduledWorkoutResponse> listMissed(UUID clientId, UUID coachId) {
+        LocalDate today = today();
+        return describe(slots(clientId, coachId, today.minusDays(MISSED_DAYS), today.minusDays(1)), clientId, coachId)
+                .stream().filter(w -> !w.completed())
+                .sorted(Comparator.comparing(ClientScheduledWorkoutResponse::date).reversed()).toList();
     }
 
     /**
@@ -155,94 +112,179 @@ public class PortalWorkoutService {
                 .findByCoachIdAndClientIdAndDeletedAtIsNullOrderByAssignedAtDesc(coachId, clientId);
         if (assigned.isEmpty()) return List.of();
 
-        LocalDate today = LocalDate.now(ZoneId.systemDefault());
+        LocalDate today = today();
         Set<PlannedWorkout> plannedToday = plannedBetween(clientId, coachId, today, today);
-        Set<String> completedKeys = completedKeys(clientId, coachId);
-        List<ClientScheduledWorkoutResponse> out = new ArrayList<>();
-        for (ClientWorkoutAssignment a : assigned) {
-            if (plannedToday.contains(new PlannedWorkout(a.getWorkoutId(), today))) continue;
-            WorkoutResponse workout = loadWorkout(a.getWorkoutId(), coachId);
-            if (workout == null) continue; // workout deleted but still referenced
-            out.add(toResponse(today, null, workout, a.getNotes(), completedKeys));
-        }
-        return out;
+        return describe(assigned.stream()
+                .filter(a -> !plannedToday.contains(new PlannedWorkout(a.getWorkoutId(), today)))
+                .map(a -> new Slot(today, null, a.getWorkoutId(), a.getNotes())).toList(), clientId, coachId);
+    }
+
+    /** One workout in full, for doing it: exercises, targets, what is logged so far, and last time's numbers. */
+    @Transactional(readOnly = true)
+    public WorkoutSessionResponse session(UUID clientId, UUID coachId, UUID workoutId, LocalDate date) {
+        Optional<ClientWorkoutCompletion> completion = completion(clientId, coachId, workoutId, date);
+        Slot slot = requireSlot(clientId, coachId, workoutId, date, completion.isPresent());
+        WorkoutResponse workout = requireWorkout(workoutId, coachId);
+
+        List<UUID> exerciseIds = workout.sections().stream().flatMap(s -> s.exercises().stream())
+                .map(SectionExerciseResponse::exerciseId).distinct().toList();
+        Map<UUID, Exercise> exercises = exerciseRepository.findAllById(exerciseIds).stream()
+                .collect(Collectors.toMap(Exercise::getId, Function.identity()));
+        Map<UUID, List<LoggedSetResponse>> logged = completion.map(workoutLogService::loggedByLine).orElse(Map.of());
+        Map<UUID, LastTime> lastTime = workoutLogService.lastTime(clientId, coachId, exerciseIds, date);
+
+        List<SessionSection> sections = workout.sections().stream().map(s -> new SessionSection(
+                s.name(), s.format(), WorkoutTargets.formatLabel(s), s.rounds(), s.durationSeconds(), s.description(),
+                s.exercises().stream().map(line -> {
+                    Exercise ex = exercises.get(line.exerciseId());
+                    LastTime last = lastTime.get(line.exerciseId());
+                    return new SessionExercise(line.id(), line.exerciseId(), line.exerciseName(),
+                            ex == null ? null : ex.getVideoUrl(), ex == null ? null : instructions(ex), line.notes(),
+                            WorkoutTargets.setCount(s, line), WorkoutTargets.of(line),
+                            line.reps(), line.durationSeconds(), line.weight(), line.restSeconds(),
+                            line.tempo(), line.rpe(),
+                            logged.getOrDefault(line.id(), List.of()),
+                            last == null ? null : last.date(), last == null ? List.of() : last.sets());
+                }).toList())).toList();
+
+        return new WorkoutSessionResponse(workout.id(), workout.name(), workout.description(),
+                slot.program() == null ? null : slot.program().getName(), date, slot.notes(),
+                completion.isPresent(), sections);
     }
 
     /**
-     * Marks one of the client's derived upcoming/today workouts as completed.
-     * Idempotent: completing an already-completed (client, workout, date) is a
-     * no-op that returns success. Rejects a (workoutId, date) that does not match
-     * a currently-scheduled or anytime workout so clients cannot write junk rows.
+     * Marks a workout done and saves the sets sent with it, if any. Sending it again
+     * is safe: it replaces the sets and never adds a second completion. Rejects a
+     * (workoutId, date) the client was not given so they cannot write junk rows.
      */
     @Transactional
-    public ClientScheduledWorkoutResponse complete(UUID clientId, UUID coachId, UUID workoutId, LocalDate date) {
-        ClientScheduledWorkoutResponse match = Stream
-                .concat(listUpcoming(clientId, coachId).stream(), listAnytime(clientId, coachId).stream())
-                .filter(w -> w.workoutId().equals(workoutId) && w.date().equals(date))
-                .findFirst()
-                .orElseThrow(() -> NutriCoachException.notFound(
-                        "No scheduled workout found for that workout and date"));
+    public CompletedWorkoutResponse complete(UUID clientId, UUID coachId, UUID workoutId, LocalDate date,
+                                             List<LogSetRequest> sets) {
+        Optional<ClientWorkoutCompletion> existing = completion(clientId, coachId, workoutId, date);
+        requireSlot(clientId, coachId, workoutId, date, existing.isPresent());
+        WorkoutResponse workout = requireWorkout(workoutId, coachId);
 
-        // Idempotent via find-first: only insert when no active completion exists.
-        completionRepository
-                .findByCoachIdAndClientIdAndWorkoutIdAndWorkoutDateAndDeletedAtIsNull(
-                        coachId, clientId, workoutId, date)
-                .orElseGet(() -> completionRepository.save(ClientWorkoutCompletion.builder()
+        ClientWorkoutCompletion completion = existing.orElseGet(() -> completionRepository.saveAndFlush(
+                ClientWorkoutCompletion.builder()
                         .coachId(coachId).clientId(clientId).workoutId(workoutId)
                         .workoutDate(date).completedAt(Instant.now()).build()));
+        List<String> bests = sets == null ? List.of() : workoutLogService.replaceSets(completion, workout, sets);
 
-        return new ClientScheduledWorkoutResponse(
-                match.date(), match.programId(), match.programName(),
-                match.workoutId(), match.workoutName(), match.exerciseCount(),
-                match.exercises(), true, match.notes());
+        return new CompletedWorkoutResponse(workout.id(), workout.name(), date, true, bests);
     }
 
-    /** {@code program} is null for a one-off workout. */
-    private ClientScheduledWorkoutResponse toResponse(
-            LocalDate date, Program program, WorkoutResponse workout, String notes, Set<String> completedKeys) {
-        List<ClientWorkoutLineResponse> lines = new ArrayList<>();
-        if (workout.sections() != null) {
-            workout.sections().forEach(s -> {
-                if (s.exercises() != null) {
-                    s.exercises().forEach(ex -> lines.add(
-                            new ClientWorkoutLineResponse(ex.exerciseName(), ex.sets(), buildTarget(ex))));
-                }
-            });
+    // ── What is planned ───────────────────────────────────────────────────────
+
+    /** Every dated workout from {@code from} to {@code to} inclusive, oldest first. A null {@code to} means no end. */
+    private List<Slot> slots(UUID clientId, UUID coachId, LocalDate from, LocalDate to) {
+        List<Slot> out = new ArrayList<>();
+        for (ClientProgramAssignment a : assignmentRepository
+                .findByCoachIdAndClientIdAndDeletedAtIsNullOrderByAssignedAtDesc(coachId, clientId)) {
+            Program program = programRepository
+                    .findByIdAndCoachIdAndDeletedAtIsNull(a.getProgramId(), coachId).orElse(null);
+            if (program == null) continue;
+
+            LocalDate startDate = startDate(a);
+            for (ProgramDay day : programDayRepository.findByProgramIdOrderByDayNumberAsc(program.getId())) {
+                if (day.getWorkoutId() == null) continue;
+                LocalDate date = startDate.plusDays(day.getDayNumber() - 1L);
+                if (date.isBefore(from) || (to != null && date.isAfter(to))) continue;
+                out.add(new Slot(date, program, day.getWorkoutId(), null));
+            }
         }
-        return new ClientScheduledWorkoutResponse(
-                date, program != null ? program.getId() : null, program != null ? program.getName() : null,
-                workout.id(), workout.name(), lines.size(), lines,
-                completedKeys.contains(completionKey(workout.id(), date)), notes);
-    }
 
-    /** All of this client's completions in one query (no N+1), keyed by workout and date. */
-    private Set<String> completedKeys(UUID clientId, UUID coachId) {
-        Set<String> keys = new HashSet<>();
-        for (ClientWorkoutCompletion c : completionRepository
-                .findByCoachIdAndClientIdAndDeletedAtIsNull(coachId, clientId)) {
-            keys.add(completionKey(c.getWorkoutId(), c.getWorkoutDate()));
+        // One-off workouts the coach put on a date. Skipped when a program already has the same one that day.
+        Set<PlannedWorkout> listed = new HashSet<>();
+        out.forEach(s -> listed.add(new PlannedWorkout(s.workoutId(), s.date())));
+        List<ClientWorkoutSchedule> schedules = to == null
+                ? scheduleRepository.findByCoachIdAndClientIdAndScheduledDateGreaterThanEqualAndDeletedAtIsNull(
+                        coachId, clientId, from)
+                : scheduleRepository.findByCoachIdAndClientIdAndScheduledDateBetweenAndDeletedAtIsNullOrderByScheduledDateAsc(
+                        coachId, clientId, from, to);
+        for (ClientWorkoutSchedule s : schedules) {
+            if (listed.add(new PlannedWorkout(s.getWorkoutId(), s.getScheduledDate()))) {
+                out.add(new Slot(s.getScheduledDate(), null, s.getWorkoutId(), s.getNotes()));
+            }
         }
-        return keys;
+        out.sort(Comparator.comparing(Slot::date));
+        return out;
     }
 
-    private static String completionKey(UUID workoutId, LocalDate date) {
-        return workoutId + "|" + date;
+    /** The day a program's day 1 falls on for this client. */
+    static LocalDate startDate(ClientProgramAssignment a) {
+        return a.getStartDate() != null ? a.getStartDate()
+                : a.getAssignedAt().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 
-    private WorkoutResponse loadWorkout(UUID workoutId, UUID coachId) {
-        try {
-            return workoutService.get(workoutId, coachId);
-        } catch (RuntimeException e) {
-            return null;
+    /**
+     * Finds the client's workout on a date, or 404s. Anything they already did stays
+     * open however old it is, so a log can be looked up and corrected.
+     */
+    private Slot requireSlot(UUID clientId, UUID coachId, UUID workoutId, LocalDate date, boolean done) {
+        LocalDate today = today();
+        if (done || !date.isBefore(today.minusDays(MISSED_DAYS))) {
+            Stream<Slot> dated = slots(clientId, coachId, date, date).stream();
+            // Yesterday too, so a workout started before midnight can be finished after it.
+            boolean anytimeOpen = !date.isAfter(today) && !date.isBefore(today.minusDays(1));
+            Stream<Slot> anytime = !anytimeOpen ? Stream.of() : workoutAssignmentRepository
+                    .findByClientIdAndWorkoutIdAndDeletedAtIsNull(clientId, workoutId).stream()
+                    .filter(a -> a.getCoachId().equals(coachId))
+                    .map(a -> new Slot(date, null, workoutId, a.getNotes()));
+            Optional<Slot> found = Stream.concat(dated, anytime).filter(s -> s.workoutId().equals(workoutId)).findFirst();
+            if (found.isPresent()) return found.get();
         }
+        if (done) return new Slot(date, null, workoutId, null);
+        throw NutriCoachException.notFound("No scheduled workout found for that workout and date");
     }
 
-    private String buildTarget(SectionExerciseResponse ex) {
-        if (ex.weight() != null && !ex.weight().isBlank() && ex.reps() != null) {
-            return ex.weight() + " x " + ex.reps();
-        }
-        if (ex.reps() != null) return ex.reps() + " reps";
-        if (ex.durationSeconds() != null) return ex.durationSeconds() + "s";
-        return "—";
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private List<ClientScheduledWorkoutResponse> describe(List<Slot> slots, UUID clientId, UUID coachId) {
+        if (slots.isEmpty()) return List.of();
+        // One query for all completions, and each workout loaded once however often it repeats.
+        Set<PlannedWorkout> done = completionRepository.findByCoachIdAndClientIdAndDeletedAtIsNull(coachId, clientId).stream()
+                .map(c -> new PlannedWorkout(c.getWorkoutId(), c.getWorkoutDate())).collect(Collectors.toSet());
+        Map<UUID, Optional<WorkoutResponse>> workouts = new HashMap<>();
+        return slots.stream()
+                .flatMap(s -> workouts.computeIfAbsent(s.workoutId(), id -> loadWorkout(id, coachId)).stream()
+                        .map(w -> toResponse(s, w, done.contains(new PlannedWorkout(w.id(), s.date())))))
+                .toList();
+    }
+
+    private static ClientScheduledWorkoutResponse toResponse(Slot slot, WorkoutResponse workout, boolean completed) {
+        List<ClientWorkoutLineResponse> lines = workout.sections().stream()
+                .flatMap(s -> s.exercises().stream().map(ex -> new ClientWorkoutLineResponse(
+                        ex.exerciseName(), WorkoutTargets.plannedSets(s, ex), WorkoutTargets.of(ex))))
+                .toList();
+        return new ClientScheduledWorkoutResponse(slot.date(),
+                slot.program() == null ? null : slot.program().getId(),
+                slot.program() == null ? null : slot.program().getName(),
+                workout.id(), workout.name(), lines.size(), lines, completed, slot.notes());
+    }
+
+    /** The two text fields a coach can fill on an exercise, as one. */
+    private static String instructions(Exercise ex) {
+        String text = Stream.of(ex.getDescription(), ex.getNotes()).filter(StringUtils::hasText)
+                .map(String::trim).distinct().collect(Collectors.joining("\n\n"));
+        return text.isEmpty() ? null : text;
+    }
+
+    private Optional<ClientWorkoutCompletion> completion(UUID clientId, UUID coachId, UUID workoutId, LocalDate date) {
+        return completionRepository.findByCoachIdAndClientIdAndWorkoutIdAndWorkoutDateAndDeletedAtIsNull(
+                coachId, clientId, workoutId, date);
+    }
+
+    /** Empty when the coach has deleted a workout that is still referenced. */
+    private Optional<WorkoutResponse> loadWorkout(UUID workoutId, UUID coachId) {
+        return workoutService.find(workoutId, coachId);
+    }
+
+    private WorkoutResponse requireWorkout(UUID workoutId, UUID coachId) {
+        return loadWorkout(workoutId, coachId).orElseThrow(() ->
+                NutriCoachException.notFound("No scheduled workout found for that workout and date"));
+    }
+
+    private static LocalDate today() {
+        return LocalDate.now(ZoneId.systemDefault());
     }
 }

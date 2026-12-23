@@ -1,5 +1,7 @@
 package com.nutricoach.library.service;
 
+import com.nutricoach.client.entity.Client;
+import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.library.dto.*;
 import com.nutricoach.library.entity.Program;
@@ -28,6 +30,8 @@ public class ProgramService {
     private final ProgramRepository programRepository;
     private final ProgramDayRepository programDayRepository;
     private final WorkoutRepository workoutRepository;
+    private final ClientRepository clientRepository;
+    private final WorkoutService workoutService;
     private final ProgramMapper programMapper;
     private final S3Service s3Service;
 
@@ -65,8 +69,8 @@ public class ProgramService {
     @Transactional(readOnly = true)
     public List<ProgramSummaryResponse> list(UUID coachId, Boolean templates) {
         List<Program> programs = templates == null
-                ? programRepository.findByCoachIdAndDeletedAtIsNullOrderByNameAsc(coachId)
-                : programRepository.findByCoachIdAndIsTemplateAndDeletedAtIsNullOrderByNameAsc(coachId, templates);
+                ? programRepository.findByCoachIdAndClientIdIsNullAndDeletedAtIsNullOrderByNameAsc(coachId)
+                : programRepository.findByCoachIdAndClientIdIsNullAndIsTemplateAndDeletedAtIsNullOrderByNameAsc(coachId, templates);
         Map<UUID, List<String>> equipment = equipmentFor(programs.stream().map(Program::getId).toList());
         return programs.stream()
                 .map(p -> toSummary(p, equipment.getOrDefault(p.getId(), List.of())))
@@ -103,7 +107,10 @@ public class ProgramService {
         return new ProgramResponse(p.getId(), p.getName(), p.getDescription(),
                 p.getDurationDays(), p.getWeeks(), p.getModality(), p.getExperienceLevel(),
                 p.getTags(), coverUrl(p), p.getCoverGradient(),
-                dayResponses, p.getCreatedAt(), p.getUpdatedAt());
+                dayResponses, p.getClientId(),
+                p.getClientId() == null ? null : clientRepository
+                        .findByIdAndCoachIdAndDeletedAtIsNull(p.getClientId(), coachId).map(Client::getName).orElse(null),
+                p.getCreatedAt(), p.getUpdatedAt());
     }
 
     @Transactional
@@ -152,16 +159,21 @@ public class ProgramService {
             throw NutriCoachException.badRequest(
                     "Day number must be between 1 and " + p.getDurationDays());
         }
-        if (req.workoutId() != null) {
-            workoutRepository.findByIdAndCoachIdAndDeletedAtIsNull(req.workoutId(), coachId)
-                    .orElseThrow(() -> NutriCoachException.notFound("Workout not found"));
-        }
         ProgramDay day = programDayRepository.findByProgramIdAndDayNumber(programId, dayNumber)
                 .orElseGet(() -> ProgramDay.builder()
                         .programId(programId)
                         .dayNumber(dayNumber)
                         .build());
-        day.setWorkoutId(req.workoutId());
+        UUID workoutId = req.workoutId();
+        if (workoutId != null) {
+            Workout workout = workoutRepository.findByIdAndCoachIdAndDeletedAtIsNull(workoutId, coachId)
+                    .orElseThrow(() -> NutriCoachException.notFound("Workout not found"));
+            // One client's program gets its own copy, so changing it later leaves the library alone.
+            if (p.getClientId() != null && workout.getClientId() == null && !workoutId.equals(day.getWorkoutId())) {
+                workoutId = workoutService.copyForClient(workoutId, coachId, p.getClientId()).getId();
+            }
+        }
+        day.setWorkoutId(workoutId);
         day.setNotes(req.notes());
         programDayRepository.save(day);
         return get(programId, coachId);

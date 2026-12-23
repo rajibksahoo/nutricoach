@@ -41,18 +41,19 @@ public class ExerciseService {
 
     @Transactional(readOnly = true)
     public List<ExerciseResponse> list(UUID coachId) {
-        return exerciseRepository.findByCoachIdAndDeletedAtIsNullOrderByNameAsc(coachId)
+        return exerciseRepository.findAvailableTo(coachId)
                 .stream().map(exerciseMapper::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public ExerciseResponse get(UUID id, UUID coachId) {
-        return exerciseMapper.toResponse(require(id, coachId));
+        return exerciseMapper.toResponse(exerciseRepository.findAvailableById(id, coachId)
+                .orElseThrow(() -> NutriCoachException.notFound("Exercise not found")));
     }
 
     @Transactional
     public ExerciseResponse update(UUID id, UUID coachId, UpdateExerciseRequest req) {
-        Exercise ex = require(id, coachId);
+        Exercise ex = requireOwn(id, coachId);
         if (StringUtils.hasText(req.name()))        ex.setName(req.name());
         if (req.description() != null)              ex.setDescription(req.description());
         if (req.muscleGroup() != null)              ex.setMuscleGroup(req.muscleGroup());
@@ -67,12 +68,13 @@ public class ExerciseService {
 
     @Transactional
     public void delete(UUID id, UUID coachId) {
-        Exercise ex = require(id, coachId);
+        Exercise ex = requireOwn(id, coachId);
         ex.setDeletedAt(Instant.now());
         exerciseRepository.save(ex);
     }
 
-    Exercise require(UUID id, UUID coachId) {
+    /** Built-in exercises are shared by every coach, so they count as not found here. */
+    private Exercise requireOwn(UUID id, UUID coachId) {
         return exerciseRepository.findByIdAndCoachIdAndDeletedAtIsNull(id, coachId)
                 .orElseThrow(() -> NutriCoachException.notFound("Exercise not found"));
     }

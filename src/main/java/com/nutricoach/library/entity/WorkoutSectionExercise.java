@@ -4,6 +4,7 @@ import com.nutricoach.common.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @Entity
@@ -36,6 +37,13 @@ public class WorkoutSectionExercise extends BaseEntity {
 
     @Column(length = 40)
     private String weight;
+
+    /** Seconds down, pause, up, pause: "3-1-1-0". */
+    @Column(length = 20)
+    private String tempo;
+
+    /** Target effort, 1 to 10. */
+    private BigDecimal rpe;
 
     @Column(columnDefinition = "text")
     private String notes;

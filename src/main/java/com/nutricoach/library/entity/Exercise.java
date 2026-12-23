@@ -19,7 +19,8 @@ import java.util.UUID;
 @Builder
 public class Exercise extends BaseEntity {
 
-    @Column(name = "coach_id", nullable = false)
+    /** Null for a built-in exercise, which every coach can use but not change. */
+    @Column(name = "coach_id")
     private UUID coachId;
 
     @Column(nullable = false, length = 150)

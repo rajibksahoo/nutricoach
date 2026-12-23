@@ -12,6 +12,9 @@ public record WorkoutSectionResponse(
         String name,
         WorkoutSection.Type sectionType,
         String description,
+        WorkoutSection.Format format,
+        Integer rounds,
+        Integer durationSeconds,
         List<SectionExerciseResponse> exercises,
         Instant createdAt,
         Instant updatedAt) {}

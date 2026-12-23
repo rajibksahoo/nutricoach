@@ -1,5 +1,6 @@
 package com.nutricoach.library.dto;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 public record SectionExerciseResponse(
@@ -12,4 +13,6 @@ public record SectionExerciseResponse(
         Integer durationSeconds,
         Integer restSeconds,
         String weight,
+        String tempo,
+        BigDecimal rpe,
         String notes) {}

@@ -13,6 +13,7 @@ import org.springframework.util.StringUtils;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -43,26 +44,37 @@ public class WorkoutService {
 
     @Transactional(readOnly = true)
     public List<WorkoutSummaryResponse> list(UUID coachId) {
-        return workoutRepository.findByCoachIdAndDeletedAtIsNullOrderByNameAsc(coachId)
+        return workoutRepository.findByCoachIdAndClientIdIsNullAndDeletedAtIsNullOrderByNameAsc(coachId)
                 .stream().map(workoutMapper::toSummary).toList();
     }
 
     @Transactional(readOnly = true)
     public WorkoutResponse get(UUID id, UUID coachId) {
-        Workout w = requireWorkout(id, coachId);
+        return toFull(requireWorkout(id, coachId));
+    }
+
+    /** Like {@link #get}, for callers that expect the workout may have been deleted. */
+    @Transactional(readOnly = true)
+    public Optional<WorkoutResponse> find(UUID id, UUID coachId) {
+        return workoutRepository.findByIdAndCoachIdAndDeletedAtIsNull(id, coachId).map(this::toFull);
+    }
+
+    private WorkoutResponse toFull(Workout w) {
+        UUID id = w.getId(), coachId = w.getCoachId();
         List<WorkoutSectionAssignment> assignments = assignmentRepository.findByWorkoutIdOrderByPositionAsc(id);
         List<WorkoutSectionResponse> sectionResponses = assignments.stream()
                 .map(a -> {
                     WorkoutSectionResponse r = buildSectionResponseOrNull(a.getSectionId(), coachId);
                     return r == null ? null : new WorkoutSectionResponse(
                             r.id(), a.getId(), r.name(), r.sectionType(), r.description(),
+                            r.format(), r.rounds(), r.durationSeconds(),
                             r.exercises(), r.createdAt(), r.updatedAt());
                 })
                 .filter(java.util.Objects::nonNull)
                 .toList();
         return new WorkoutResponse(
                 w.getId(), w.getName(), w.getDescription(), w.getEstimatedDurationMinutes(),
-                w.getTags(), sectionResponses, w.getCreatedAt(), w.getUpdatedAt());
+                w.getTags(), sectionResponses, w.getClientId(), w.getCreatedAt(), w.getUpdatedAt());
     }
 
     @Transactional
@@ -78,23 +90,64 @@ public class WorkoutService {
     @Transactional
     public WorkoutResponse duplicate(UUID id, UUID coachId) {
         Workout original = requireWorkout(id, coachId);
+        return get(copy(original, original.getName() + " (copy)", original.getClientId()).getId(), coachId);
+    }
+
+    /** A private copy one client's program can use, so changing it leaves the library workout alone. */
+    @Transactional
+    public Workout copyForClient(UUID id, UUID coachId, UUID clientId) {
+        Workout original = requireWorkout(id, coachId);
+        return copy(original, original.getName(), clientId);
+    }
+
+    /** Copies the sections and exercises too: sharing them would make an edit to the copy change the original. */
+    private Workout copy(Workout original, String name, UUID clientId) {
+        UUID coachId = original.getCoachId();
         Workout copy = workoutRepository.save(Workout.builder()
                 .coachId(coachId)
-                .name(original.getName() + " (copy)")
+                .clientId(clientId)
+                .name(name)
                 .description(original.getDescription())
                 .estimatedDurationMinutes(original.getEstimatedDurationMinutes())
-                .tags(original.getTags())
+                .tags(original.getTags() == null ? null : List.copyOf(original.getTags()))
                 .build());
 
-        List<WorkoutSectionAssignment> originals = assignmentRepository.findByWorkoutIdOrderByPositionAsc(id);
-        for (WorkoutSectionAssignment a : originals) {
+        for (WorkoutSectionAssignment a : assignmentRepository.findByWorkoutIdOrderByPositionAsc(original.getId())) {
+            WorkoutSection s = sectionRepository.findByIdAndCoachIdAndDeletedAtIsNull(a.getSectionId(), coachId).orElse(null);
+            if (s == null) continue;
             assignmentRepository.save(WorkoutSectionAssignment.builder()
-                    .workoutId(copy.getId())
-                    .sectionId(a.getSectionId())
-                    .position(a.getPosition())
-                    .build());
+                    .workoutId(copy.getId()).sectionId(copySection(s, clientId).getId()).position(a.getPosition()).build());
         }
-        return get(copy.getId(), coachId);
+        return copy;
+    }
+
+    private WorkoutSection copySection(WorkoutSection s, UUID clientId) {
+        WorkoutSection copy = sectionRepository.save(WorkoutSection.builder()
+                .coachId(s.getCoachId()).clientId(clientId)
+                .name(s.getName()).sectionType(s.getSectionType()).description(s.getDescription())
+                .format(s.getFormat()).rounds(s.getRounds()).durationSeconds(s.getDurationSeconds())
+                .build());
+        sectionExerciseRepository.saveAll(sectionExerciseRepository.findBySectionIdOrderByPositionAsc(s.getId()).stream()
+                .map(e -> WorkoutSectionExercise.builder()
+                        .sectionId(copy.getId()).exerciseId(e.getExerciseId()).position(e.getPosition())
+                        .sets(e.getSets()).reps(e.getReps()).durationSeconds(e.getDurationSeconds())
+                        .restSeconds(e.getRestSeconds()).weight(e.getWeight())
+                        .tempo(e.getTempo()).rpe(e.getRpe()).notes(e.getNotes())
+                        .build()).toList());
+        return copy;
+    }
+
+    /**
+     * A library section put into one client's workout is copied, so changing it there leaves the
+     * library alone. A new, still empty one that no workout uses is simply made theirs: the
+     * builder creates a section first and attaches it second.
+     */
+    private WorkoutSection privateSection(WorkoutSection s, UUID clientId) {
+        boolean brandNew = !assignmentRepository.existsBySectionId(s.getId())
+                && sectionExerciseRepository.findBySectionIdOrderByPositionAsc(s.getId()).isEmpty();
+        if (!brandNew) return copySection(s, clientId);
+        s.setClientId(clientId);
+        return sectionRepository.save(s);
     }
 
     @Transactional
@@ -109,9 +162,12 @@ public class WorkoutService {
 
     @Transactional
     public WorkoutResponse attachSection(UUID workoutId, UUID coachId, AttachSectionRequest req) {
-        requireWorkout(workoutId, coachId);
+        Workout workout = requireWorkout(workoutId, coachId);
         WorkoutSection section = sectionRepository.findByIdAndCoachIdAndDeletedAtIsNull(req.sectionId(), coachId)
                 .orElseThrow(() -> NutriCoachException.notFound("Workout section not found"));
+        if (workout.getClientId() != null && section.getClientId() == null) {
+            section = privateSection(section, workout.getClientId());
+        }
 
         int position = req.position() != null ? req.position()
                 : assignmentRepository.findByWorkoutIdOrderByPositionAsc(workoutId).size();
@@ -143,13 +199,14 @@ public class WorkoutService {
                 .sectionType(req.sectionType())
                 .description(req.description())
                 .build();
+        applyFormat(s, req.format(), req.rounds(), req.durationSeconds());
         s = sectionRepository.save(s);
         return buildSectionResponse(s, List.of(), Map.of());
     }
 
     @Transactional(readOnly = true)
     public List<WorkoutSectionResponse> listSections(UUID coachId) {
-        return sectionRepository.findByCoachIdAndDeletedAtIsNullOrderByNameAsc(coachId).stream()
+        return sectionRepository.findByCoachIdAndClientIdIsNullAndDeletedAtIsNullOrderByNameAsc(coachId).stream()
                 .map(s -> buildSectionResponseOrNull(s.getId(), coachId))
                 .filter(java.util.Objects::nonNull)
                 .toList();
@@ -168,6 +225,7 @@ public class WorkoutService {
         if (StringUtils.hasText(req.name()))    s.setName(req.name());
         if (req.sectionType() != null)          s.setSectionType(req.sectionType());
         if (req.description() != null)          s.setDescription(req.description());
+        applyFormat(s, req.format(), req.rounds(), req.durationSeconds());
         sectionRepository.save(s);
         return getSection(id, coachId);
     }
@@ -188,7 +246,7 @@ public class WorkoutService {
     @Transactional
     public WorkoutSectionResponse addSectionExercise(UUID sectionId, UUID coachId, AddSectionExerciseRequest req) {
         requireSection(sectionId, coachId);
-        exerciseRepository.findByIdAndCoachIdAndDeletedAtIsNull(req.exerciseId(), coachId)
+        exerciseRepository.findAvailableById(req.exerciseId(), coachId)
                 .orElseThrow(() -> NutriCoachException.notFound("Exercise not found"));
 
         int position = req.position() != null ? req.position()
@@ -203,6 +261,8 @@ public class WorkoutService {
                 .durationSeconds(req.durationSeconds())
                 .restSeconds(req.restSeconds())
                 .weight(req.weight())
+                .tempo(req.tempo())
+                .rpe(req.rpe())
                 .notes(req.notes())
                 .build());
 
@@ -216,12 +276,14 @@ public class WorkoutService {
         WorkoutSectionExercise entry = sectionExerciseRepository.findByIdAndSectionId(entryId, sectionId)
                 .orElseThrow(() -> NutriCoachException.notFound("Section exercise not found"));
         if (req.position() != null)         entry.setPosition(req.position());
-        if (req.sets() != null)             entry.setSets(req.sets());
-        if (req.reps() != null)             entry.setReps(req.reps());
-        if (req.durationSeconds() != null)  entry.setDurationSeconds(req.durationSeconds());
-        if (req.restSeconds() != null)      entry.setRestSeconds(req.restSeconds());
-        if (req.weight() != null)           entry.setWeight(req.weight());
-        if (req.notes() != null)            entry.setNotes(req.notes());
+        if (req.sets() != null)             entry.setSets(zeroToNull(req.sets()));
+        if (req.reps() != null)             entry.setReps(zeroToNull(req.reps()));
+        if (req.durationSeconds() != null)  entry.setDurationSeconds(zeroToNull(req.durationSeconds()));
+        if (req.restSeconds() != null)      entry.setRestSeconds(zeroToNull(req.restSeconds()));
+        if (req.weight() != null)           entry.setWeight(blankToNull(req.weight()));
+        if (req.tempo() != null)            entry.setTempo(blankToNull(req.tempo()));
+        if (req.rpe() != null)              entry.setRpe(req.rpe().signum() == 0 ? null : req.rpe());
+        if (req.notes() != null)            entry.setNotes(blankToNull(req.notes()));
         sectionExerciseRepository.save(entry);
         return getSection(sectionId, coachId);
     }
@@ -268,6 +330,24 @@ public class WorkoutService {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
+    private static void applyFormat(WorkoutSection s, WorkoutSection.Format format, Integer rounds, Integer durationSeconds) {
+        if (format != null)          s.setFormat(format);
+        if (rounds != null)          s.setRounds(zeroToNull(rounds));
+        if (durationSeconds != null) s.setDurationSeconds(zeroToNull(durationSeconds));
+        if (s.getFormat() == WorkoutSection.Format.STRAIGHT) {
+            s.setRounds(null);
+            s.setDurationSeconds(null);
+        }
+    }
+
+    private static Integer zeroToNull(Integer value) {
+        return value == null || value == 0 ? null : value;
+    }
+
+    private static String blankToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
+    }
+
     private WorkoutSectionResponse buildSectionResponseOrNull(UUID sectionId, UUID coachId) {
         return sectionRepository.findByIdAndCoachIdAndDeletedAtIsNull(sectionId, coachId)
                 .map(s -> {
@@ -289,10 +369,11 @@ public class WorkoutService {
                         e.getId(), e.getExerciseId(),
                         exerciseNames.getOrDefault(e.getExerciseId(), "Unknown"),
                         e.getPosition(), e.getSets(), e.getReps(),
-                        e.getDurationSeconds(), e.getRestSeconds(), e.getWeight(), e.getNotes()))
+                        e.getDurationSeconds(), e.getRestSeconds(), e.getWeight(),
+                        e.getTempo(), e.getRpe(), e.getNotes()))
                 .toList();
         return new WorkoutSectionResponse(s.getId(), null, s.getName(), s.getSectionType(),
-                s.getDescription(), items, s.getCreatedAt(), s.getUpdatedAt());
+                s.getDescription(), s.getFormat(), s.getRounds(), s.getDurationSeconds(), items, s.getCreatedAt(), s.getUpdatedAt());
     }
 
     private Workout requireWorkout(UUID id, UUID coachId) {

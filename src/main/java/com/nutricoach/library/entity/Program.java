@@ -55,6 +55,14 @@ public class Program extends BaseEntity {
     @Builder.Default
     private boolean isTemplate = false;
 
+    /** Set when this is one client's own copy, so the library leaves it out. */
+    @Column(name = "client_id")
+    private UUID clientId;
+
+    /** The library program this copy was made from. */
+    @Column(name = "source_program_id")
+    private UUID sourceProgramId;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 }

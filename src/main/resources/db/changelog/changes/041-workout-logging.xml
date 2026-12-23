@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- How a block is done (superset, circuit, AMRAP...) and finer targets per exercise. -->
+    <changeSet id="041-workout-block-formats" author="nutricoach">
+        <addColumn tableName="workout_sections">
+            <column name="format" type="varchar(20)" defaultValue="STRAIGHT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rounds" type="int"/>
+            <!-- The clock of an AMRAP or EMOM block. -->
+            <column name="duration_seconds" type="int"/>
+        </addColumn>
+        <addColumn tableName="workout_section_exercises">
+            <column name="tempo" type="varchar(20)"/>
+            <column name="rpe" type="numeric(3,1)"/>
+        </addColumn>
+        <sql>
+            ALTER TABLE workout_sections
+                ADD CONSTRAINT chk_workout_sections_format
+                CHECK (format IN ('STRAIGHT','SUPERSET','CIRCUIT','INTERVAL','AMRAP','EMOM'));
+        </sql>
+        <rollback>
+            <sql>ALTER TABLE workout_sections DROP CONSTRAINT IF EXISTS chk_workout_sections_format;</sql>
+            <dropColumn tableName="workout_sections" columnName="format"/>
+            <dropColumn tableName="workout_sections" columnName="rounds"/>
+            <dropColumn tableName="workout_sections" columnName="duration_seconds"/>
+            <dropColumn tableName="workout_section_exercises" columnName="tempo"/>
+            <dropColumn tableName="workout_section_exercises" columnName="rpe"/>
+        </rollback>
+    </changeSet>
+
+    <!-- What the client actually did, one row per set. section_exercise_id has no foreign key: -->
+    <!-- the coach may remove that line from the workout later, and the log must outlive it.    -->
+    <changeSet id="041-create-client-workout-sets" author="nutricoach">
+        <createTable tableName="client_workout_sets">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="coach_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_cws_coach" references="coaches(id)"/>
+            </column>
+            <column name="client_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_cws_client" references="clients(id)"/>
+            </column>
+            <column name="completion_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_cws_completion"
+                             references="client_workout_completions(id)" deleteCascade="true"/>
+            </column>
+            <column name="exercise_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_cws_exercise" references="exercises(id)"/>
+            </column>
+            <column name="section_exercise_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="performed_on" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="set_number" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reps" type="int"/>
+            <column name="weight_kg" type="numeric(6,2)"/>
+            <column name="duration_seconds" type="int"/>
+            <column name="rpe" type="numeric(3,1)"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="client_workout_sets"
+                             columnNames="completion_id, section_exercise_id, set_number"
+                             constraintName="uq_cws_completion_line_set"/>
+        <createIndex tableName="client_workout_sets" indexName="idx_cws_client_exercise_date">
+            <column name="client_id"/>
+            <column name="exercise_id"/>
+            <column name="performed_on"/>
+        </createIndex>
+        <rollback>
+            <dropTable tableName="client_workout_sets"/>
+        </rollback>
+    </changeSet>
+
+    <!-- A program changed for one client is a private copy. client_id keeps it, and the -->
+    <!-- workouts and blocks inside it, out of the coach's library.                       -->
+    <changeSet id="041-client-program-copies" author="nutricoach">
+        <addColumn tableName="programs">
+            <column name="client_id" type="uuid">
+                <constraints foreignKeyName="fk_programs_client" references="clients(id)"/>
+            </column>
+            <column name="source_program_id" type="uuid">
+                <constraints foreignKeyName="fk_programs_source" references="programs(id)"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="workouts">
+            <column name="client_id" type="uuid">
+                <constraints foreignKeyName="fk_workouts_client" references="clients(id)"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="workout_sections">
+            <column name="client_id" type="uuid">
+                <constraints foreignKeyName="fk_workout_sections_client" references="clients(id)"/>
+            </column>
+        </addColumn>
+        <createIndex tableName="programs" indexName="idx_programs_source_program_id">
+            <column name="source_program_id"/>
+        </createIndex>
+        <rollback>
+            <dropIndex tableName="programs" indexName="idx_programs_source_program_id"/>
+            <dropColumn tableName="programs" columnName="client_id"/>
+            <dropColumn tableName="programs" columnName="source_program_id"/>
+            <dropColumn tableName="workouts" columnName="client_id"/>
+            <dropColumn tableName="workout_sections" columnName="client_id"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

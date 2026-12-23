@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public interface WorkoutRepository extends JpaRepository<Workout, UUID> {
 
-    List<Workout> findByCoachIdAndDeletedAtIsNullOrderByNameAsc(UUID coachId);
+    List<Workout> findByCoachIdAndClientIdIsNullAndDeletedAtIsNullOrderByNameAsc(UUID coachId);
 
     Optional<Workout> findByIdAndCoachIdAndDeletedAtIsNull(UUID id, UUID coachId);
 }

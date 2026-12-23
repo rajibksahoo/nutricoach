@@ -1,0 +1,51 @@
+package com.nutricoach.library.dto;
+
+import com.nutricoach.library.entity.WorkoutSection;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/** Everything a client needs to do one workout: how each exercise is done, the targets, and last time's numbers. */
+public record WorkoutSessionResponse(
+        UUID workoutId,
+        String workoutName,
+        String description,
+        String programName,
+        LocalDate date,
+        String notes,
+        boolean completed,
+        List<SessionSection> sections) {
+
+    public record SessionSection(
+            String name,
+            WorkoutSection.Format format,
+            /** How to do the block, e.g. "Superset · 3 rounds". Null for ordinary sets. */
+            String formatLabel,
+            Integer rounds,
+            Integer durationSeconds,
+            String description,
+            List<SessionExercise> exercises) {}
+
+    public record SessionExercise(
+            UUID sectionExerciseId,
+            UUID exerciseId,
+            String name,
+            String videoUrl,
+            String instructions,
+            String coachNotes,
+            /** How many sets to offer, taken from the block's rounds when it is done in rounds. */
+            int setCount,
+            /** Ready to show, e.g. "100kg x 10". */
+            String target,
+            Integer reps,
+            Integer durationSeconds,
+            String weight,
+            Integer restSeconds,
+            String tempo,
+            BigDecimal rpe,
+            List<LoggedSetResponse> logged,
+            LocalDate lastDate,
+            List<LoggedSetResponse> lastSets) {}
+}

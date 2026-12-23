@@ -314,6 +314,81 @@ Each item lands on its own `feat/design-…` branch. After PR + review the next 
 
 ---
 
+## Backlog: competing with Everfit (audit 2026-12-23)
+
+Written from the code on `master` in all three repos and Everfit's own feature
+and pricing pages. This is the active backlog; the 2026-06-11 one below it is
+mostly closed. Numbers are stable IDs, so keep them when items are reordered.
+
+**Workout experience (1 to 8): built 2026-12-23** on `feat/workout-logging` in all
+three repos, not merged yet. Still open from it: 144 of the 187 built-in exercises
+have written instructions but no video.
+
+### Suggested order
+
+1. ~~Workout experience: 1 to 8.~~ Done, see above.
+2. Check-ins and chat: 9, 10, 12, 13
+3. Client payments: 16
+4. Coach on a phone, installable portal: 14, 15
+5. Remaining must-have: 11
+
+### Must have
+
+**Workouts**
+
+- [x] **1. Exercise videos and instructions for clients.** Video, rest and notes are saved, but `ClientWorkoutLineResponse` only carries name, sets and target. Section names are dropped too. Web portal and Android.
+- [x] **2. Set-by-set logging.** Weight, reps and effort per set. `client_workout_completions` only stores that a workout was done.
+- [x] **3. Exercise history and personal bests**, for client and coach. Needs 2.
+- [x] **4. Guided workout screen with a rest timer.** Web portal and Android.
+- [x] **5. Built-in exercise library.** A new coach starts with zero exercises: the 10 seeded ones are local-only or added by a manual script. Everfit has 1,000+ with videos.
+- [x] **6. Supersets, circuits, intervals, AMRAP/EMOM, tempo and RPE** in the workout builder. It has sets, reps, time, rest and weight.
+- [x] **7. Completing a missed workout.** `PortalWorkoutService.listUpcoming` starts at today, so yesterday's workout disappears and cannot be marked done.
+- [x] **8. Changing a program for one client.** Assignments read the program live, so an edit changes it for everyone assigned. Meal plans already copy on assign.
+
+**Check-ins and progress**
+
+- [ ] **9. Progress photos uploaded by the client.** Only the coach has an upload endpoint.
+- [ ] **10. Custom check-in and intake forms**, including a health questionnaire (PAR-Q). Library → Forms is a hidden stub.
+- [ ] **11. Habits and tasks** (steps, water, sleep) with reminders. Library → Habits and the client Tasks tab are hidden stubs.
+
+**Communication and access**
+
+- [ ] **12. Photos, videos and voice notes in chat.** `messages` holds text only.
+- [ ] **13. Notifications.** Push, workout reminders, and an alert to the coach when a client writes. Android push needs a Firebase project.
+- [ ] **14. Coach dashboard on a phone.** The layout is fixed for desktop, and there is no coach app.
+- [ ] **15. iPhone access.** Make the portal installable (web manifest); there is no iOS app.
+
+**Money**
+
+- [ ] **16. Coaches collecting payment from clients.** UPI packages, renewals and overdue reminders. Razorpay only bills the coach today. Covers the unwired Package / pkgEnd fields listed further down.
+
+### Should have
+
+- [ ] **17.** Food logging by clients: tick off planned meals first, then a full food diary (client Food Journal tab is a hidden stub)
+- [ ] **18.** Food swaps within a meal plan
+- [ ] **19.** Steps and sleep from Google Health, Apple Health and wearables
+- [ ] **20.** Automation: welcome sequence, scheduled messages
+- [ ] **21.** Broadcast messages and saved replies
+- [ ] **22.** Session booking with Google Calendar sync and session credits
+- [ ] **23.** Coach's logo and colours in the client app
+- [ ] **24.** Streaks, badges and workout ratings
+- [ ] **25.** %1RM targets and automatic progression (needs 2)
+- [ ] **26.** Custom metrics beyond weight, body fat, waist, chest and hip
+- [ ] **27.** Bulk client import, client tags and groups
+- [ ] **28.** PDF export of plans
+- [ ] **29.** Hindi and regional languages in the app
+
+### Later, only if paying coaches ask
+
+- [ ] **30.** Group chat, community forum, challenges and leaderboards
+- [ ] **31.** On-demand workout and video library
+- [ ] **32.** Team members and roles
+- [ ] **33.** AI workout builder that turns pasted text into a workout
+- [ ] **34.** AI meal photo and barcode scanning
+- [ ] **35.** White-label app, public API and coach marketplace
+
+---
+
 ## Backlog (audit 2026-06-11)
 
 ### Shipped since last update

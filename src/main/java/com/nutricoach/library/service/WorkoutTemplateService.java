@@ -48,9 +48,11 @@ public class WorkoutTemplateService {
                 .build());
 
         Map<String, Exercise> matchCache = new HashMap<>();
-        List<Exercise> coachLibrary = exerciseRepository.findByCoachIdAndDeletedAtIsNullOrderByNameAsc(coachId);
+        List<Exercise> library = exerciseRepository.findAvailableTo(coachId);
         Map<String, Exercise> byName = new HashMap<>();
-        for (Exercise ex : coachLibrary) byName.put(ex.getName().trim().toLowerCase(), ex);
+        // The coach's own exercise wins over a built-in one with the same name.
+        library.stream().filter(ex -> ex.getCoachId() == null).forEach(ex -> byName.put(ex.getName().trim().toLowerCase(), ex));
+        library.stream().filter(ex -> ex.getCoachId() != null).forEach(ex -> byName.put(ex.getName().trim().toLowerCase(), ex));
 
         int sectionPos = 0;
         for (WorkoutTemplate.Section ts : template.getSections()) {

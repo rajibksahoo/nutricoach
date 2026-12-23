@@ -55,7 +55,7 @@ class ExerciseIntegrationTest extends AbstractIntegrationTest {
     private void cleanup(String phone) {
         coachRepository.findByPhone(phone).ifPresent(existing -> {
             exerciseRepository.findAll().stream()
-                    .filter(e -> e.getCoachId().equals(existing.getId()))
+                    .filter(e -> existing.getId().equals(e.getCoachId()))
                     .forEach(exerciseRepository::delete);
             coachRepository.delete(existing);
         });
@@ -94,13 +94,13 @@ class ExerciseIntegrationTest extends AbstractIntegrationTest {
     @Test
     void list_returnsOnlyCurrentCoachItems() throws Exception {
         exerciseRepository.save(Exercise.builder().coachId(coach.getId()).name("Squat").build());
-        exerciseRepository.save(Exercise.builder().coachId(otherCoach.getId()).name("Deadlift").build());
+        exerciseRepository.save(Exercise.builder().coachId(otherCoach.getId()).name("Rival Deadlift").build());
 
         mockMvc.perform(get("/api/v1/library/exercises")
                         .header("Authorization", "Bearer " + jwt))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(greaterThanOrEqualTo(1)))
-                .andExpect(jsonPath("$.data[?(@.name == 'Deadlift')]").doesNotExist());
+                .andExpect(jsonPath("$.data[?(@.name == 'Rival Deadlift')]").doesNotExist());
     }
 
     @Test

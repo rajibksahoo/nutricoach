@@ -16,5 +16,8 @@ public record ProgramResponse(
         String coverImageUrl,
         String coverGradient,
         List<ProgramDayResponse> days,
+        /** Set when this is one client's own copy, not a library program. */
+        UUID clientId,
+        String clientName,
         Instant createdAt,
         Instant updatedAt) {}

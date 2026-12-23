@@ -97,4 +97,8 @@
     <include file="db/changelog/changes/039-meal-item-recipe.xml"/>
     <include file="db/changelog/changes/040-seed-recipe-book-meals.xml"/>
 
+    <!-- Workout logging, block formats, one-client programs, built-in exercises -->
+    <include file="db/changelog/changes/041-workout-logging.xml"/>
+    <include file="db/changelog/changes/042-built-in-exercises.xml"/>
+
 </databaseChangeLog>

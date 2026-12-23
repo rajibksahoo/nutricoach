@@ -29,7 +29,9 @@ public record ClientAssignmentsResponse(
             LocalDate startDate,
             Integer weeks,
             Instant assignedAt,
-            String notes) {}
+            String notes,
+            /** Changed for this client only, so edits to the library program no longer reach them. */
+            boolean customized) {}
 
     public record WorkoutAssignmentItem(
             UUID id,

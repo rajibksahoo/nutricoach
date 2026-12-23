@@ -51,7 +51,7 @@ class WorkoutTemplateIntegrationTest extends AbstractIntegrationTest {
                     .filter(s -> s.getCoachId().equals(existing.getId()))
                     .forEach(sectionRepository::delete);
             exerciseRepository.findAll().stream()
-                    .filter(e -> e.getCoachId().equals(existing.getId()))
+                    .filter(e -> existing.getId().equals(e.getCoachId()))
                     .forEach(exerciseRepository::delete);
             coachRepository.delete(existing);
         });

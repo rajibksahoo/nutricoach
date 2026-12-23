@@ -16,6 +16,10 @@ public interface ClientWorkoutCompletionRepository extends JpaRepository<ClientW
 
     List<ClientWorkoutCompletion> findByCoachIdAndClientIdAndDeletedAtIsNull(UUID coachId, UUID clientId);
 
+    /** The coach's workout log: newest first, capped. */
+    List<ClientWorkoutCompletion> findTop30ByCoachIdAndClientIdAndDeletedAtIsNullOrderByWorkoutDateDescCompletedAtDesc(
+            UUID coachId, UUID clientId);
+
     Optional<ClientWorkoutCompletion> findByCoachIdAndClientIdAndWorkoutIdAndWorkoutDateAndDeletedAtIsNull(
             UUID coachId, UUID clientId, UUID workoutId, LocalDate workoutDate);
 }
