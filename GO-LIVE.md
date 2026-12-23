@@ -1,7 +1,8 @@
 # Go-Live Checklist
 
 Everything that must change before NutriCoach takes a real payment from a real
-coach. Written 2026-09-18 against `master` in all three repos.
+coach. Written 2026-09-18, last checked against `master` in all three repos on
+2026-12-23.
 
 Every item below was verified against the code, not assumed. Where something is
 **unverifiable locally**, it says so rather than pretending it passed.
@@ -168,9 +169,12 @@ Razorpay **secret** or the webhook secret here.
 
 ## 3. Infrastructure
 
-- **CI runs on every push** (`.github/workflows/ci.yml` in both repos): backend
-  tests plus a boot of the production image, and the web build plus the e2e suite
-  against backend `master`. **Deployment is still manual.**
+- **CI is switched off** in GitHub's settings since 2026-12-22, for both repos. Turn
+  it back on before launch: `gh workflow enable CI -R rajibksahoo/nutricoach`, and
+  the same for `nutricoach-web`. It then runs on every push
+  (`.github/workflows/ci.yml`): backend tests plus a boot of the production image,
+  and the web build plus the e2e suite against backend `master`. **Deployment is
+  still manual.**
 - **Backend image:** `Dockerfile` at the backend root. It listens on `$PORT` and
   answers `/actuator/health`, so Railway can use it as is. The web app needs no
   image on Vercel.
@@ -215,23 +219,13 @@ These are not known failures. They are things nobody has ever seen work.
 
 ## 5. Unfinished UI a paying coach will see
 
-This is the honest state of the product surface, not a bug list.
+- **Live Sync** column on the Programs list is decorative by design. Build it or
+  remove it before the first paying coach.
 
-- **8 Library sub-pages are placeholder stubs**: `/library/forms`, `/habits`,
-  `/ingredients`, `/meal-plans`, `/nutrition`, `/recipes`, `/sections`,
-  `/tasks`. Each renders a "coming soon" description. They are reachable from
-  the Library section pane.
-- **16 buttons show a "coming soon" toast** rather than doing anything —
-  concentrated in the Exercises and Workouts library screens (tag browser, AI
-  suggestions, bulk actions, share, row actions) plus `Master Planner` on the
-  program planner.
-- **One client-detail tab** ("part of the broader client roadmap") is a stub.
-- **Live Sync** column on the Programs list is decorative by design.
-- **Package / pkgEnd** slot on client detail is unwired — it needs a per-client
-  billing model, which does not exist (subscriptions are coach-tier).
-
-Decide per item whether to finish it, hide it, or leave it visibly labelled.
-Eight dead nav entries is a lot for a product someone is paying ₹999+/month for.
+Everything else unfinished is hidden from the menus by a flag in
+`nutricoach-web/lib/features.ts`: Recipe Books, Habits (Tasks, Metric Groups),
+Forms, and the Tasks and Food Journal tabs on a client. Leave those flags off until
+the pages are real.
 
 ---
 
@@ -241,8 +235,9 @@ Eight dead nav entries is a lot for a product someone is paying ₹999+/month fo
 2. Create the Razorpay live plans and wire the webhook (§1.4)
 3. Set up hosting + all environment variables, confirm both dev-mode flags are
    off (§1.3, §2)
-4. Deploy, then work through §4 — the four things nobody has seen work
-5. Decide what to do about §5 before inviting the first paying coach
+4. Turn CI back on (§3)
+5. Deploy, then work through §4 — the things nobody has seen work
+6. Decide what to do about §5 before inviting the first paying coach
 
 Related: `PROGRESS.md` (feature history and open backlog), and P6 in that file,
 which tracks the §4 items.
