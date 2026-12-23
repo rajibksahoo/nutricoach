@@ -9,10 +9,13 @@ import java.util.UUID;
 
 public interface ProgramRepository extends JpaRepository<Program, UUID> {
 
-    List<Program> findByCoachIdAndDeletedAtIsNullOrderByNameAsc(UUID coachId);
+    List<Program> findByCoachIdAndClientIdIsNullAndDeletedAtIsNullOrderByNameAsc(UUID coachId);
 
     /** Split the library from the templates picker — see the is_template flag. */
-    List<Program> findByCoachIdAndIsTemplateAndDeletedAtIsNullOrderByNameAsc(UUID coachId, boolean isTemplate);
+    List<Program> findByCoachIdAndClientIdIsNullAndIsTemplateAndDeletedAtIsNullOrderByNameAsc(UUID coachId, boolean isTemplate);
+
+    /** The copies of a library program that were changed for one client. */
+    List<Program> findByCoachIdAndSourceProgramIdAndDeletedAtIsNull(UUID coachId, UUID sourceProgramId);
 
     Optional<Program> findByIdAndCoachIdAndDeletedAtIsNull(UUID id, UUID coachId);
 }

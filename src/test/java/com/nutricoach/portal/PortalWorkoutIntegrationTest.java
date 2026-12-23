@@ -76,7 +76,7 @@ class PortalWorkoutIntegrationTest extends AbstractIntegrationTest {
                         sectionExerciseRepository.deleteAll(sectionExerciseRepository.findBySectionIdOrderByPositionAsc(s.getId()));
                         workoutSectionRepository.delete(s);
                     });
-            exerciseRepository.findAll().stream().filter(e -> e.getCoachId().equals(existing.getId()))
+            exerciseRepository.findAll().stream().filter(e -> existing.getId().equals(e.getCoachId()))
                     .forEach(exerciseRepository::delete);
             clientRepository.findAllByCoachId(existing.getId()).forEach(clientRepository::delete);
             coachRepository.delete(existing);
@@ -274,7 +274,7 @@ class PortalWorkoutIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String completeBody(UUID workoutId, LocalDate date) throws Exception {
-        return objectMapper.writeValueAsString(new CompleteWorkoutRequest(workoutId, date));
+        return objectMapper.writeValueAsString(new CompleteWorkoutRequest(workoutId, date, null));
     }
 
     @Test

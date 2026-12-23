@@ -64,7 +64,7 @@ public class ClientTrainingService {
                 .map(a -> {
                     Program p = programs.get(a.getProgramId());
                     return new ProgramAssignmentItem(a.getId(), p.getId(), p.getName(),
-                            a.getStartDate(), p.getWeeks(), a.getAssignedAt(), a.getNotes());
+                            a.getStartDate(), p.getWeeks(), a.getAssignedAt(), a.getNotes(), p.getClientId() != null);
                 })
                 .toList();
 

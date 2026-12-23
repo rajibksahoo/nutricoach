@@ -18,5 +18,7 @@ public record ExerciseResponse(
         String movementPattern,
         List<String> tags,
         boolean custom,
+        /** Shared by every coach, so it cannot be changed or deleted. */
+        boolean builtIn,
         Instant createdAt,
         Instant updatedAt) {}

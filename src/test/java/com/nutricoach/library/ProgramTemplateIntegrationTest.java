@@ -82,7 +82,7 @@ class ProgramTemplateIntegrationTest extends AbstractIntegrationTest {
             workoutRepository.deleteAll(workoutRepository.findAll().stream()
                     .filter(w -> w.getCoachId().equals(id)).toList());
             exerciseRepository.deleteAll(exerciseRepository.findAll().stream()
-                    .filter(e -> e.getCoachId().equals(id)).toList());
+                    .filter(e -> id.equals(e.getCoachId())).toList());
             coachRepository.delete(existing);
         });
     }

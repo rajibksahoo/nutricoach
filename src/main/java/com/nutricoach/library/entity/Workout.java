@@ -35,6 +35,10 @@ public class Workout extends BaseEntity {
     @Column(name = "tags")
     private List<String> tags;
 
+    /** Set when this is one client's own copy, so the library leaves it out. */
+    @Column(name = "client_id")
+    private UUID clientId;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 }

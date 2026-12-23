@@ -70,7 +70,7 @@ class ProgramEquipmentIntegrationTest extends AbstractIntegrationTest {
             workoutRepository.deleteAll(workoutRepository.findAll().stream()
                     .filter(w -> w.getCoachId().equals(id)).toList());
             exerciseRepository.deleteAll(exerciseRepository.findAll().stream()
-                    .filter(e -> e.getCoachId().equals(id)).toList());
+                    .filter(e -> id.equals(e.getCoachId())).toList());
             coachRepository.delete(existing);
         });
     }
@@ -155,7 +155,7 @@ class ProgramEquipmentIntegrationTest extends AbstractIntegrationTest {
         Workout workout = workoutUsing("Day A", "Bench Press", "Barbell");
         programWithDays("Has Deleted Exercise", workout);
         Exercise exercise = exerciseRepository.findAll().stream()
-                .filter(e -> e.getCoachId().equals(coach.getId())).findFirst().orElseThrow();
+                .filter(e -> coach.getId().equals(e.getCoachId())).findFirst().orElseThrow();
         exercise.setDeletedAt(Instant.now());
         exerciseRepository.save(exercise);
 
