@@ -115,22 +115,39 @@ public class WorkoutService {
         for (WorkoutSectionAssignment a : assignmentRepository.findByWorkoutIdOrderByPositionAsc(original.getId())) {
             WorkoutSection s = sectionRepository.findByIdAndCoachIdAndDeletedAtIsNull(a.getSectionId(), coachId).orElse(null);
             if (s == null) continue;
-            WorkoutSection section = sectionRepository.save(WorkoutSection.builder()
-                    .coachId(coachId).clientId(clientId)
-                    .name(s.getName()).sectionType(s.getSectionType()).description(s.getDescription())
-                    .format(s.getFormat()).rounds(s.getRounds()).durationSeconds(s.getDurationSeconds())
-                    .build());
-            sectionExerciseRepository.saveAll(sectionExerciseRepository.findBySectionIdOrderByPositionAsc(s.getId()).stream()
-                    .map(e -> WorkoutSectionExercise.builder()
-                            .sectionId(section.getId()).exerciseId(e.getExerciseId()).position(e.getPosition())
-                            .sets(e.getSets()).reps(e.getReps()).durationSeconds(e.getDurationSeconds())
-                            .restSeconds(e.getRestSeconds()).weight(e.getWeight())
-                            .tempo(e.getTempo()).rpe(e.getRpe()).notes(e.getNotes())
-                            .build()).toList());
             assignmentRepository.save(WorkoutSectionAssignment.builder()
-                    .workoutId(copy.getId()).sectionId(section.getId()).position(a.getPosition()).build());
+                    .workoutId(copy.getId()).sectionId(copySection(s, clientId).getId()).position(a.getPosition()).build());
         }
         return copy;
+    }
+
+    private WorkoutSection copySection(WorkoutSection s, UUID clientId) {
+        WorkoutSection copy = sectionRepository.save(WorkoutSection.builder()
+                .coachId(s.getCoachId()).clientId(clientId)
+                .name(s.getName()).sectionType(s.getSectionType()).description(s.getDescription())
+                .format(s.getFormat()).rounds(s.getRounds()).durationSeconds(s.getDurationSeconds())
+                .build());
+        sectionExerciseRepository.saveAll(sectionExerciseRepository.findBySectionIdOrderByPositionAsc(s.getId()).stream()
+                .map(e -> WorkoutSectionExercise.builder()
+                        .sectionId(copy.getId()).exerciseId(e.getExerciseId()).position(e.getPosition())
+                        .sets(e.getSets()).reps(e.getReps()).durationSeconds(e.getDurationSeconds())
+                        .restSeconds(e.getRestSeconds()).weight(e.getWeight())
+                        .tempo(e.getTempo()).rpe(e.getRpe()).notes(e.getNotes())
+                        .build()).toList());
+        return copy;
+    }
+
+    /**
+     * A library section put into one client's workout is copied, so changing it there leaves the
+     * library alone. A new, still empty one that no workout uses is simply made theirs: the
+     * builder creates a section first and attaches it second.
+     */
+    private WorkoutSection privateSection(WorkoutSection s, UUID clientId) {
+        boolean brandNew = !assignmentRepository.existsBySectionId(s.getId())
+                && sectionExerciseRepository.findBySectionIdOrderByPositionAsc(s.getId()).isEmpty();
+        if (!brandNew) return copySection(s, clientId);
+        s.setClientId(clientId);
+        return sectionRepository.save(s);
     }
 
     @Transactional
@@ -145,9 +162,12 @@ public class WorkoutService {
 
     @Transactional
     public WorkoutResponse attachSection(UUID workoutId, UUID coachId, AttachSectionRequest req) {
-        requireWorkout(workoutId, coachId);
+        Workout workout = requireWorkout(workoutId, coachId);
         WorkoutSection section = sectionRepository.findByIdAndCoachIdAndDeletedAtIsNull(req.sectionId(), coachId)
                 .orElseThrow(() -> NutriCoachException.notFound("Workout section not found"));
+        if (workout.getClientId() != null && section.getClientId() == null) {
+            section = privateSection(section, workout.getClientId());
+        }
 
         int position = req.position() != null ? req.position()
                 : assignmentRepository.findByWorkoutIdOrderByPositionAsc(workoutId).size();

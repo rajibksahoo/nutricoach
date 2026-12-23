@@ -363,6 +363,16 @@ class WorkoutLoggingIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String added = JsonPath.<List<String>>read(fresh, "$.data.days[?(@.dayNumber == 5)].workoutId").getFirst();
         assertThat(added).isNotEqualTo(workoutId);
+
+        // A library section put into the client's workout is copied too; a brand-new one becomes theirs.
+        String withLibrarySection = coachPost("/api/v1/library/workouts/" + added + "/sections",
+                "{\"sectionId\":\"" + sectionId + "\"}").andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(withLibrarySection, "$.data.sections[*].id")).hasSize(2).doesNotContain(sectionId);
+        String blank = id(coachPost("/api/v1/library/workout-sections", "{\"name\":\"Extra\",\"sectionType\":\"FINISHER\"}"));
+        String withNew = coachPost("/api/v1/library/workouts/" + added + "/sections", "{\"sectionId\":\"" + blank + "\"}")
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(withNew, "$.data.sections[*].id")).contains(blank);
+        coachGet("/api/v1/library/workout-sections").andExpect(jsonPath("$.data.length()").value(1));
     }
 
     @Test
