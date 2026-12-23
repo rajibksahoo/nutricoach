@@ -20,13 +20,15 @@ clients. Option B was sellable in a month; this one is sellable now.
 Library with a new planner: type "2 roti" and press Enter, one day repeats for
 the week, portions in roti/katori/pieces, autosave, assign to many clients.
 Coaches can add their own foods. **Meals** sit next to them: whole dishes with
-ingredients and a recipe (40 built in, plus the coach's own), added to a plan by
+ingredients and a recipe (102 built in, plus the coach's own), added to a plan by
 name, with ingredients that can be changed for one plan only. A meal *is* the
 recipe, so there is no Recipes section; recipe books are still a hidden stub.
 The paragraphs around this one describe the September decision.
 
 - [ ] Check the drafted serving weights (1 roti = 40 g, 1 katori dal = 150 g, …) on Library → Foods
 - [ ] Check the 40 drafted meals (amounts and recipes) on Library → Meals
+- [ ] Check the 62 meals added 2026-12-23 from the "60+ Flexible Dieting Recipes" book (Ekansh Taneja), and settle
+      whether we may ship them: dishes and amounts are from the book, the steps are ours, macros come from our foods
 
 **What it does not mean:** nutrition is not dropped. The per-client meal plan
 builder and AI generation stay, and they are a genuine differentiator against

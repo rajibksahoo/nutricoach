@@ -1,0 +1,895 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- Foods the meals below need. Values per 100 g from USDA FoodData Central (SR Legacy); -->
+    <!-- notes give the record used where the name does not make it obvious.                  -->
+    <changeSet id="040-seed-ingredient-foods" author="nutricoach">
+        <sql splitStatements="false" stripComments="false"><![CDATA[
+            INSERT INTO food_items (name, name_hindi, category, calories_per_100g, protein_per_100g, carbs_per_100g,
+                                    fat_per_100g, fiber_per_100g, serving_unit, serving_grams, source)
+            SELECT v.name, v.hindi::varchar, v.category, v.kcal, v.protein, v.carbs, v.fat, v.fiber, v.unit::varchar, v.grams::numeric, 'USDA'
+            FROM (VALUES
+                ('Basmati Rice (raw)', 'Basmati Chawal', 'GRAIN', 365, 7.13, 80, 0.66, 1.3, NULL, NULL) /* FDC 169756 */,
+                ('Pasta (dry)', NULL, 'GRAIN', 371, 13, 74.7, 1.51, 3.2, NULL, NULL),
+                ('Burger Bun', NULL, 'GRAIN', 279, 9.77, 50.1, 3.91, 1.8, 'piece', 50),
+                ('Rice Flour', NULL, 'GRAIN', 366, 5.95, 80.1, 1.42, 2.4, 'tbsp', 10),
+                ('Maida (Refined Flour)', 'Maida', 'GRAIN', 364, 10.3, 76.3, 0.98, 2.7, 'tbsp', 8),
+                ('Corn Flour (starch)', 'Corn Flour', 'GRAIN', 381, 0.26, 91.3, 0.05, 0.9, 'tbsp', 8),
+                ('Rajma / Kidney Beans (dry)', 'Rajma', 'PROTEIN', 337, 22.5, 61.3, 1.06, 15.2, NULL, NULL) /* FDC 173744 */,
+                ('Urad Dal (dry)', 'Urad Dal', 'PROTEIN', 341, 25.2, 59, 1.64, 18.3, NULL, NULL) /* FDC 174259 */,
+                ('Matki / Moth Beans (cooked)', 'Matki', 'PROTEIN', 117, 7.81, 21, 0.55, 0, 'katori', 150) /* FDC 172426, which has no fibre figure */,
+                ('Egg White', 'Ande ki Safedi', 'PROTEIN', 52, 10.9, 0.73, 0.17, 0, 'piece', 33) /* FDC 172183 */,
+                ('Chicken Breast (raw)', 'Murgi Maans', 'PROTEIN', 120, 22.5, 0, 2.62, 0, NULL, NULL),
+                ('Chicken Mince (raw)', 'Chicken Keema', 'PROTEIN', 143, 17.4, 0.04, 8.1, 0, NULL, NULL),
+                ('Mutton Mince (raw)', 'Mutton Keema', 'PROTEIN', 282, 16.6, 0, 23.4, 0, NULL, NULL) /* ground lamb */,
+                ('Prawns (raw)', 'Jhinga', 'PROTEIN', 85, 20.1, 0, 0.51, 0, NULL, NULL) /* FDC 175179 */,
+                ('Tuna (raw)', NULL, 'PROTEIN', 109, 24.4, 0, 0.49, 0, NULL, NULL) /* yellowfin */,
+                ('Greek Yogurt / Hung Curd (low fat)', 'Chakka Dahi', 'DAIRY', 73, 9.95, 3.94, 1.92, 0, 'tbsp', 15) /* FDC 170903 */,
+                ('Cheddar Cheese', NULL, 'DAIRY', 403, 22.9, 3.37, 33.3, 0, 'slice', 20),
+                ('Mozzarella Cheese', NULL, 'DAIRY', 299, 22.2, 2.4, 22.1, 0, NULL, NULL),
+                ('Almond Milk (unsweetened)', 'Badam Doodh', 'BEVERAGE', 15, 0.55, 0.3, 1.22, 0.2, 'glass', 200) /* check: record not confirmed */,
+                ('Apple Juice (unsweetened)', 'Seb ka Ras', 'BEVERAGE', 46, 0.1, 11.3, 0.13, 0.2, 'glass', 200) /* check: record not confirmed */,
+                ('Strawberry', NULL, 'FRUIT', 32, 0.67, 7.68, 0.3, 2, 'piece', 12),
+                ('Dates (Khajoor)', 'Khajoor', 'FRUIT', 277, 1.81, 75, 0.15, 6.7, 'piece', 10),
+                ('Beetroot (boiled)', 'Chukandar', 'VEGETABLE', 44, 1.68, 9.96, 0.18, 2, NULL, NULL),
+                ('Pistachios (Pista)', 'Pista', 'FAT', 560, 20.2, 27.2, 45.3, 10.6, 'piece', 0.7),
+                ('Light Mayonnaise', NULL, 'FAT', 238, 0.37, 9.23, 22.2, 0, 'tbsp', 15),
+                ('Cocoa Powder (unsweetened)', NULL, 'OTHER', 228, 19.6, 57.9, 13.7, 37, 'tbsp', 5),
+                ('Soy Sauce', NULL, 'OTHER', 53, 8.14, 4.93, 0.57, 0.8, 'tsp', 5) /* check: record not confirmed */,
+                ('Tomato Ketchup', NULL, 'OTHER', 101, 1.04, 27.4, 0.1, 0.3, 'tbsp', 16),
+                ('Pizza Sauce', NULL, 'OTHER', 54, 2.18, 8.66, 1.15, 2, 'tbsp', 15),
+                ('Rose Syrup', 'Gulab Sharbat', 'OTHER', 268, 0, 66.9, 0, 0, 'tbsp', 20) /* grenadine syrup, the closest record */,
+                ('Red Chilli Powder', 'Lal Mirch', 'SPICE', 318, 12, 56.6, 17.3, 27.2, 'tsp', 2),
+                ('Garam Masala / Mixed Spice Powder', 'Garam Masala', 'SPICE', 325, 14.3, 55.8, 14, 53.2, 'tsp', 2) /* curry powder */,
+                ('Mustard Seeds (Rai)', 'Rai', 'SPICE', 508, 26.1, 28.1, 36.2, 12.2, 'tsp', 3),
+                ('Cardamom Powder (Elaichi)', 'Elaichi', 'SPICE', 311, 10.8, 68.5, 6.7, 28, 'tsp', 2),
+                ('Kasuri Methi (dry)', 'Kasuri Methi', 'SPICE', 279, 21.9, 52.1, 4.78, 10.4, 'tbsp', 2) /* dried coriander leaf, the closest record */,
+                ('Onion Powder', NULL, 'SPICE', 341, 10.4, 79.1, 1.04, 15.2, 'tsp', 2.5),
+                ('Tomato Powder', NULL, 'SPICE', 302, 12.9, 74.7, 0.44, 16.5, 'tsp', 2.5)
+            ) AS v(name, hindi, category, kcal, protein, carbs, fat, fiber, unit, grams);
+        ]]></sql>
+        <rollback>
+            <sql>DELETE FROM food_items WHERE coach_id IS NULL AND NOT is_meal AND name IN (
+                'Basmati Rice (raw)', 'Pasta (dry)', 'Burger Bun', 'Rice Flour', 'Maida (Refined Flour)',
+                'Corn Flour (starch)', 'Rajma / Kidney Beans (dry)', 'Urad Dal (dry)', 'Matki / Moth Beans (cooked)', 'Egg White',
+                'Chicken Breast (raw)', 'Chicken Mince (raw)', 'Mutton Mince (raw)', 'Prawns (raw)', 'Tuna (raw)',
+                'Greek Yogurt / Hung Curd (low fat)', 'Cheddar Cheese', 'Mozzarella Cheese', 'Almond Milk (unsweetened)', 'Apple Juice (unsweetened)',
+                'Strawberry', 'Dates (Khajoor)', 'Beetroot (boiled)', 'Pistachios (Pista)', 'Light Mayonnaise',
+                'Cocoa Powder (unsweetened)', 'Soy Sauce', 'Tomato Ketchup', 'Pizza Sauce', 'Rose Syrup',
+                'Red Chilli Powder', 'Garam Masala / Mixed Spice Powder', 'Mustard Seeds (Rai)', 'Cardamom Powder (Elaichi)', 'Kasuri Methi (dry)',
+                'Onion Powder', 'Tomato Powder');</sql>
+        </rollback>
+    </changeSet>
+
+    <!-- One serving each. Dishes and amounts follow the book "60+ Flexible Dieting Recipes" (Ekansh Taneja); -->
+    <!-- the steps are written for this app, and macros come from our own foods, not from the book.          -->
+    <changeSet id="040-seed-recipe-book-meals" author="nutricoach">
+        <sql splitStatements="false" stripComments="false"><![CDATA[
+            INSERT INTO food_items (name, serving_unit, serving_grams, recipe, category, calories_per_100g, source, is_meal)
+            SELECT v.name, v.unit, 1, v.recipe, 'OTHER', 0, 'IFCT', true
+            FROM (VALUES
+                ('Vegetable Besan Chilla', 'plate', 'Chop the onion, tomato, capsicum, carrot, chillies and coriander very finely.
+Whisk the besan with water, the cumin, sabzi masala and salt until smooth and pourable, then fold in the vegetables.
+Grease a hot tawa lightly and spread the batter thinly.
+Cook on medium heat until both sides are golden.'),
+                ('Egg Poha', 'plate', 'Rinse the poha in a sieve and leave it to soften.
+Scramble the egg in half the oil and set it aside.
+Heat the rest of the oil, crackle the mustard seeds with a few curry leaves, then soften the onion with the turmeric, chilli powder and salt.
+Fold in the poha, cover and steam on low heat for 5 minutes.
+Stir the egg back in and warm through.'),
+                ('Strawberry Banana Overnight Oats', 'bowl', 'Mash the banana and stir it into the oats, almond milk and yogurt.
+Cover and leave in the fridge overnight. Add a splash more almond milk if it sets too thick.
+Slice the strawberries over the top just before eating.'),
+                ('Rava Uttapam', 'plate', 'Stir the rava, yogurt, sambar masala and salt with enough water for a thick batter. Rest it for 10 minutes.
+Mix in the chopped onion, chillies and coriander.
+Heat half the oil, crackle the mustard seeds with 8 curry leaves and stir them into the batter.
+Spread small rounds on a tawa greased with the rest of the oil and cook on low heat until both sides are golden.'),
+                ('Watermelon Mojito', 'glass', 'Crush the watermelon with a few mint leaves until juicy.
+Spoon into a glass over ice.
+Add the lemon juice and top up with chilled sparkling apple juice.
+Taste, and sweeten with a little stevia if needed.'),
+                ('Chocolate Whey Milkshake', 'glass', 'Remove the stone from the date and soak it in warm water for a few minutes.
+Blend the milk, banana, date and cocoa until smooth.
+Add the whey, a few ice cubes and stevia to taste, and blend briefly again.'),
+                ('Palak Paratha', 'piece', 'Chop the spinach finely, mix with a pinch of salt and leave for 10 minutes to release its water.
+Add the atta, turmeric and masala and knead to a soft dough, using extra water only if needed.
+Roll out and cook on a hot tawa, brushing with the oil, until both sides have golden spots.'),
+                ('Aloo Paratha', 'piece', 'Boil, peel and mash the potato. Mix with the chopped chillies, coriander, cumin, turmeric and salt.
+Knead the atta with water into a soft dough and rest it for 15 minutes.
+Fill the dough with the potato, seal and roll out gently.
+Cook on a hot tawa, brushing with the oil, until both sides are golden.'),
+                ('Paneer Capsicum Paratha', 'piece', 'Knead the atta with water into a soft dough and rest it for 15 minutes.
+Grate the paneer and mix with the finely chopped onion and capsicum, peri-peri seasoning and salt.
+Fill the dough with the paneer, seal and roll out gently.
+Cook on a hot tawa, brushing with the oil, until both sides are golden.'),
+                ('Paneer Tikka', 'plate', 'Whisk the yogurt with the crushed ginger and garlic, onion and tomato powders, spices, tandoori masala and salt.
+Coat the paneer cubes and leave in the fridge for 2 hours.
+Brush with the oil and air fry at 180°C for about 12 minutes, or grill, until charred at the edges.
+Finish with a pinch of chaat masala.'),
+                ('Chicken Tikka', 'plate', 'Whisk the yogurt with the crushed ginger and garlic, onion and tomato powders, spices, tandoori masala and salt.
+Cut the chicken into bite-size pieces, coat well and leave in the fridge for 1 to 2 hours.
+Brush with the oil and air fry or bake at 180°C for about 20 minutes, until cooked through.'),
+                ('Soya Chunks Popcorn', 'bowl', 'Soak the soya chunks in hot water until soft, then squeeze out all the water.
+Mix with the yogurt, chopped coriander, chilli powder, masala and salt. Chill for 10 minutes.
+Toss in the rice flour until coated.
+Grease the air fryer basket with the oil and cook at 180°C for 10 to 15 minutes, shaking once, until crisp. Too long makes them chewy.'),
+                ('Chole Kebab', 'plate', 'Boil the potato. Drain the cooked chickpeas well and mash both together.
+Mix in the finely chopped onion, chillies and coriander, the peri-peri seasoning, chilli powder, turmeric and salt.
+Shape into patties and brush with the oil.
+Air fry at 180°C for 10 to 15 minutes, turning once, until firm and browned.'),
+                ('Air-Fried Paneer Pakoda', 'plate', 'Mix the besan, chilli powder, tandoori masala, chopped chillies and salt with a spoonful or two of water to make a thick paste.
+Cut the paneer into cubes and coat them in it.
+Grease the air fryer basket with the oil and cook at 160°C for 10 to 15 minutes, until the coating is dry and golden.
+Scatter over the coriander.'),
+                ('Rose Shrikhand', 'bowl', 'Whisk the yogurt until smooth and creamy.
+Fold in the rose syrup and cardamom.
+Chill for 30 to 40 minutes before serving.'),
+                ('Peanut Butter Muffin', 'muffin', 'The amounts here are for 1 muffin. For a batch of 8, multiply everything by 8.
+Heat the oven to 180°C. Grind the oats and almonds to a flour.
+Mix everything with a little vanilla into a thick batter that holds on the spoon.
+Fill greased muffin cases just over halfway.
+Bake for 10 to 15 minutes, until a toothpick comes out clean. Cool before eating.'),
+                ('Phirni', 'bowl', 'Soak the rice for 30 minutes, drain and grind it coarsely.
+Bring the milk to a simmer with a few strands of saffron and a splash of water.
+Add the rice and stir on low heat until thick and soft.
+Stir in a pinch of cardamom and stevia to taste.
+Chill, then top with the sliced almonds.'),
+                ('Guava Ice Cream', 'bowl', 'Scoop the seeds out of the guava.
+Blend the guava with the yogurt, almonds and cashews until smooth, then blend in the honey and whey.
+Freeze in a covered box for 3 to 4 hours, stirring once or twice.
+Dust with a pinch of chilli powder and salt to serve.'),
+                ('Gajar ka Halwa (No Added Sugar)', 'bowl', 'Cook the grated carrot in a non-stick pan on medium heat for 5 minutes.
+Pour in the milk, bring to a boil, then simmer, stirring, until it has dried up.
+Chop the dates, almonds and pistachios and stir them in with a pinch of cardamom.
+Cover for 5 minutes on low heat and serve warm.'),
+                ('Chocolate Yogurt Bark', 'plate', 'Mix the yogurt, cocoa, peanut butter and honey until smooth.
+Spread it out on a tray lined with baking paper.
+Press the sliced strawberries on top.
+Freeze until solid, then break into pieces. Eat straight from the freezer.'),
+                ('Makhana Kheer', 'bowl', 'Dry roast the makhana until crisp and crush a few of them.
+Simmer the milk on medium-low heat with the makhana for 10 to 15 minutes, until it thickens.
+Take off the heat and stir in the chopped almonds, 2 drops of rose essence and stevia to taste.
+Serve warm or chilled.'),
+                ('Badam Kulfi', 'piece', 'The amounts here are for 1 kulfi. Double them to make 2.
+Soak the almonds and cashews overnight, then peel the almonds.
+Warm a spoonful of the milk with a few strands of saffron.
+Blend the nuts with all the milk until smooth, then simmer for 5 to 10 minutes, stirring.
+Add a pinch of cardamom and sweetener to taste. Pour into a mould and freeze overnight.'),
+                ('Egg Curry', 'bowl', 'Boil the eggs for 9 minutes, then peel and halve them.
+Blend the onion, tomato, ginger and garlic to a paste.
+Heat the oil with a small piece of cinnamon, a clove, a cardamom pod and a bay leaf until fragrant.
+Add the paste, ground spices, masala and salt. Cook until the oil separates.
+Pour in a cup of water, add the eggs and simmer for 5 minutes.'),
+                ('High-Protein Egg Bhurji', 'plate', 'Chop the onion, tomato, capsicum and chillies finely.
+Heat the oil and cook the vegetables on medium-low heat until soft, about 10 minutes. Add the spices and salt.
+Beat the egg with the egg whites, pour in and stir on low heat until just set.
+Top with the coriander.'),
+                ('Spicy Fish Fry', 'plate', 'Pat the fish dry and cut it into cubes.
+Heat the oil and fry the crushed ginger and garlic for a minute.
+Add the tomato, chillies, ground spices and salt and cook until thick.
+Add the fish and turn it gently in the masala for about 10 minutes, until cooked through.
+Finish with the coriander and a pinch of chaat masala.'),
+                ('Prawns Koliwada', 'plate', 'Peel and devein the prawns, then pat them dry.
+Mix the besan, rice flour, cumin, chilli powder, half a teaspoon of ajwain, black pepper and salt with a spoonful of water.
+Coat the prawns in the paste.
+Grease the air fryer basket with the oil and cook at 160°C for 10 to 15 minutes, until crisp outside and cooked through.'),
+                ('Garlic Fish Curry', 'bowl', 'Grind the tomato, garlic, ginger, chillies and coriander to a coarse paste.
+Heat the oil and fry the paste until the oil separates. Add the ground spices and salt.
+Add a glass of water and bring to a simmer.
+Slip in the fish, cover and cook on low heat for about 10 minutes, until it flakes.'),
+                ('Mutton Keema', 'bowl', 'Heat the oil in a pressure cooker and lightly brown the onion.
+Add the ginger, garlic and tomato and cook until soft.
+Add the mince, turmeric, chilli powder and salt. Fry until the liquid has dried up, about 10 minutes.
+Add a splash of water, cover and cook on medium-low heat for 15 minutes, until tender.
+Stir in a pinch of garam masala and top with the coriander.'),
+                ('Palak Paneer', 'bowl', 'Boil the spinach and tomato for 2 to 3 minutes, drain and blend until smooth.
+Heat the oil and fry the ginger and garlic until fragrant, then soften the onion.
+Add the spinach, spices, masala and salt, then stir in the milk. Cover and simmer for 5 minutes.
+Add the paneer cubes and cook gently for 5 minutes more.'),
+                ('Paneer Matar Masala', 'bowl', 'Blend the onion, tomato, ginger and garlic to a paste.
+Heat the oil and cook the paste until the oil separates.
+Add the peas, chillies, spices, masala and salt with a little water. Stir in the milk and simmer for 10 minutes.
+Add the paneer cubes, cover and cook on low heat for 5 to 10 minutes.'),
+                ('Paneer Bhurji (No Oil)', 'bowl', 'Chop the onion, tomato, capsicum and chillies finely.
+Cook them in a non-stick pan with a few spoonfuls of water on medium-low heat until soft, about 10 minutes.
+Add the spices, masala and salt, then crumble in the paneer.
+Cook for 2 minutes only, so the paneer stays soft. Top with the coriander.'),
+                ('Shahi Paneer', 'bowl', 'Blend the onion, tomato, ginger and garlic to a smooth paste.
+Heat the oil, add the kasuri methi and then the paste. Cook until the oil separates.
+Stir in the ground spices, shahi paneer masala and salt.
+Add the milk, paneer cubes and halved cashews and bring to a gentle boil.
+Simmer for 2 minutes and serve hot.'),
+                ('Soya Pulao', 'plate', 'Soak the soya chunks in hot water until soft and squeeze them dry. Wash the rice.
+Heat the oil in a pressure cooker with 2 bay leaves, 2 peppercorns, a small piece of cinnamon and 2 cardamom pods.
+Brown the onion, then add the tomato, cumin, chilli powder, turmeric and salt.
+Add the rice, soya and twice as much water as rice. Cook for 1 whistle.
+Let the pressure drop on its own, then fluff with a fork.'),
+                ('Pizza Paratha', 'piece', 'Knead the atta with water into a soft dough and rest it for 15 minutes.
+Grate the paneer, cheese and carrot and mix with the chopped capsicum, pizza seasoning and a little salt.
+Fill the dough, seal well and roll out gently.
+Cook on a hot tawa, brushing with the oil, until both sides are golden and the cheese has melted.'),
+                ('Rajma Chawal', 'plate', 'Soak the rajma overnight, drain, then pressure cook in fresh salted water until completely soft.
+Boil the rice and keep it warm.
+Blend the tomato, ginger and garlic. Heat the oil, soften the onion and chillies, add the blend and cook until the oil separates.
+Add the rajma, spices, garam masala, kitchen king masala and some of the cooking water. Simmer for 15 to 20 minutes.
+Stir in the kasuri methi and coriander, cook for 5 minutes more and serve over the rice.'),
+                ('Kadhi Chawal', 'plate', 'Boil the rice and keep it warm.
+Whisk the curd, besan and turmeric with a glass of water until there are no lumps.
+Heat the oil and crackle the mustard seeds. Add a few curry leaves and the chillies.
+Pour in the curd mixture slowly, stirring all the time, and add salt.
+Simmer on medium-low heat, stirring, until thick and no longer raw-tasting. Top with the coriander and serve over the rice.'),
+                ('Paneer Matar Rice Bowl', 'bowl', 'Boil the rice, drain and set aside.
+Cook the onion, tomato and peas with the peri-peri seasoning, chilli powder, turmeric and salt on medium-low heat for 10 minutes. Add a splash of water if it sticks.
+Fold in the paneer cubes and rice.
+Cover for 5 minutes on low heat and top with the coriander.'),
+                ('Prawns Biryani', 'plate', 'Soak the rice for 20 minutes, boil until nearly done and drain.
+Grind the onion, ginger, garlic and curd to a coarse paste.
+Heat the oil, add the cumin (shahi jeera if you have it) and fry the paste with the chilli powder, garam masala, biryani masala and salt until the oil separates.
+Add the prawns and a splash of water and cook until they turn pink.
+Layer the rice on top, cover and steam on low heat for 5 minutes. Finish with the coriander and some mint.'),
+                ('Chicken Biryani', 'plate', 'Soak the rice for 20 minutes, boil until nearly done and drain.
+Grind the onion, ginger, garlic and curd to a coarse paste.
+Heat the oil, add the cumin (shahi jeera if you have it) and fry the paste with the chilli powder, garam masala, biryani masala and salt until the oil separates.
+Add the chicken pieces and a little water. Cover and cook until the chicken is done all the way through.
+Layer the rice on top, cover and steam on low heat for 5 minutes. Finish with the coriander and some mint.'),
+                ('Masala Bhindi', 'bowl', 'Wash the bhindi, dry it completely and slice it.
+Heat the oil and cook the ginger, garlic, chillies, onion and tomato for 5 minutes.
+Add the bhindi and cook uncovered on low heat until it is no longer sticky.
+Add the ground spices, masala and salt and cook for 10 minutes more, stirring now and then.'),
+                ('Aloo Beans', 'bowl', 'Cut the potato into small cubes and chop the beans.
+Heat the oil and crackle the cumin.
+Add the potato and beans and stir on high heat for 5 minutes.
+Cover and cook on low heat until tender, about 10 minutes.
+Stir in the chilli powder, masala and salt.'),
+                ('Soya Matar', 'bowl', 'Soak the soya in boiling water for 30 minutes, squeeze it dry and pulse briefly to a coarse mince.
+Boil the peas until tender and drain.
+Heat the oil and cook the onion, ginger and garlic until soft.
+Add the ground spices, garam masala and salt and stir for a few seconds.
+Add the soya, peas and a splash of water. Cover and cook for 10 minutes.'),
+                ('Aloo Gobi', 'bowl', 'Cut the potato into small cubes and the cauliflower into florets.
+Heat the oil, crackle the cumin and fry the potato for 8 to 10 minutes.
+Add the cauliflower, onion, chillies and ginger.
+Cover and cook on low heat until tender, 10 to 15 minutes.
+Stir in the chilli powder, masala and salt and top with the coriander.'),
+                ('Methi Matar Malai', 'bowl', 'Blend the onion, tomato, ginger and garlic to a paste.
+Heat the oil and cook the paste with a splash of water until the oil separates.
+Add the chopped methi and cook until it wilts, then add the peas, chillies, spices, masala and salt.
+Stir in the milk and simmer on low heat for 15 minutes, until thick and creamy.'),
+                ('Matki ki Sabzi', 'bowl', 'Sprout the matki, then boil until just tender.
+Heat the oil and crackle the mustard seeds with a pinch of hing.
+Add the matki, chillies, ground spices, masala and salt.
+Cook on medium heat for 5 to 7 minutes, stirring often.
+Take off the heat and stir in the lemon juice.'),
+                ('Bhaji (for Pav Bhaji)', 'bowl', 'Boil the carrot, pumpkin and peas until soft. Set the peas aside.
+Blend the carrot and pumpkin with the tomato, ginger and garlic.
+Heat the oil and soften the onion and capsicum. Add the blend and the peas.
+Stir in the pav bhaji masala, chilli powder and salt, cover and cook for 10 to 15 minutes, mashing as it cooks.
+Top with the coriander. Pav is not counted here, so add it separately.'),
+                ('Veg Handi', 'bowl', 'Blend the onion and tomato to a paste.
+Heat the oil and cook the paste with the ginger and garlic until the oil separates.
+Add the chilli powder, garam masala and salt, then all the chopped vegetables. Stir for 5 minutes.
+Add three quarters of a cup of water and simmer until the vegetables are tender.
+Stir in the paneer cubes for the last 2 minutes.'),
+                ('Veg Keema', 'bowl', 'Chop the mushrooms as finely as mince and crumble the paneer.
+Grind the onion, tomato, ginger and garlic to a coarse paste.
+Heat the oil, add the kasuri methi and the paste and cook until the oil separates.
+Add the mushrooms, chillies, masala and salt and cook until the mushrooms are dry.
+Stir in the paneer, cover and leave on low heat for 5 minutes.'),
+                ('Chana Aloo Sukhi Sabzi', 'bowl', 'Soak the chickpeas overnight and pressure cook until soft. Boil the potato and cut it into cubes.
+Heat the oil and fry the ginger and garlic for a few seconds.
+Add the onion, tomato and chillies and cook until soft.
+Add the drained chickpeas, potato, ground spices, garam masala and salt.
+Stir on medium heat, then cover and cook on low heat for 10 minutes, until dry.'),
+                ('Dal Makhani (No Oil)', 'bowl', 'Soak the whole urad and rajma overnight, then drain.
+Put them in a pressure cooker with the chopped onion, tomato, chillies, ginger, garlic, spices, salt and four times as much fresh water.
+Cook on high heat until the first whistle, then on low heat for 40 minutes. The rajma must be completely soft.
+Let the pressure drop, then mash a little to thicken.
+Swirl in the whisked curd and serve.'),
+                ('Chicken Burger', 'piece', 'Mix the chicken mince with the egg white, paprika, oregano and salt, then shape into a patty.
+Air fry at 180°C for about 10 minutes, or bake at 190°C for 12, until cooked through.
+Toast the bun and spread it with the mayonnaise.
+Add the lettuce and patty and close the bun.'),
+                ('Green Spaghetti', 'bowl', 'Boil the spaghetti in salted water until just firm, then drain. Boil the peas until tender.
+Blend the peas, paneer, garlic and a few basil leaves with a little water until smooth.
+Heat the oil and cook the sauce gently for 2 to 3 minutes.
+Add the spaghetti and milk and toss on low heat until coated. Season with salt and chilli flakes.'),
+                ('Paneer Corn Sandwich', 'plate', 'Crumble the paneer and mix with the corn, chopped capsicum, tomato and onion, peri-peri seasoning and salt.
+Fill the bread with the mixture.
+Grease a pan or grill with the oil and toast the sandwich on medium-low heat, pressing it down, until both sides are crisp.'),
+                ('Chilli Chicken', 'bowl', 'Cut the chicken into small cubes and the vegetables into chunks.
+Heat the oil and brown the chicken. Add a splash of water and a little salt.
+Add the onion, cover and cook for 5 minutes, then add the capsicum and tomato and cook until the chicken is done all the way through.
+Stir in the soy sauce and hot and sweet tomato sauce and toss on high heat until glossy.'),
+                ('Chicken Crust Pizza', 'pizza', 'Mince the chicken and mix with the eggs, a third of the cheese, the coriander, chilli flakes and salt.
+Heat the oil in a flat pan, spread the mixture into a thin round and cook until both sides are golden and set.
+Air fry at 160°C for 5 minutes to firm up the base.
+Spread with the pizza sauce and add the tomato slices, oregano and the rest of the cheese.
+Air fry at 180°C for up to 10 minutes, until the cheese bubbles and the chicken is cooked through. Cut into 3 slices.'),
+                ('Hara Bhara Kebab', 'plate', 'Blanch the spinach and squeeze it dry. Boil the peas.
+Mash them with the finely chopped capsicum, then mix in the besan, ground spices, a teaspoon of amchur, a pinch of hing and salt.
+Shape into small patties and brush with the oil.
+Air fry at 160°C for 10 to 20 minutes, turning once, until firm.'),
+                ('Penne and Cheese', 'bowl', 'Boil the penne in salted water until just firm. Keep a few spoonfuls of the water.
+Melt the mozzarella and cheddar into the almond milk on low heat.
+Add the penne and a splash of the pasta water and stir until coated.
+Season with peri-peri seasoning.'),
+                ('Banana Chips', 'bowl', 'Peel 2 raw green bananas and slice them thinly and evenly.
+Soak the slices in turmeric water for 5 minutes, then drain and pat dry.
+Toss with the oil and a little salt.
+Air fry in a single layer at 180°C for about 15 minutes, turning halfway. They crisp up as they cool.'),
+                ('Vegetable Manchow Soup', 'bowl', 'Chop all the vegetables finely.
+Heat the oil and fry the ginger, garlic and chillies for a minute.
+Add the vegetables and enough water to cover well. Boil for 3 to 4 minutes, so they keep some bite.
+Stir in the soy sauce and the corn flour mixed with a little cold water.
+Boil for another minute until thick. Check the salt and serve hot.'),
+                ('Boiled Chana Chaat', 'bowl', 'Boil the chana, potato and beetroot until tender, then let them cool. Black or white chana both work.
+Chop all the vegetables finely.
+Toss everything with the cumin, black salt and lemon juice.
+Top with the coriander.'),
+                ('Cheese Corn Chaat', 'bowl', 'Melt the butter and cook the chopped onion and capsicum on medium heat for 2 to 3 minutes.
+Add the boiled corn, black pepper, your choice of seasoning and salt. Stir for a minute or two.
+Take off the heat, stir in the grated cheese and serve hot.'),
+                ('Aloo Cheese Tikki', 'plate', 'Mash the boiled potato and peas.
+Mix in the grated cheese, chopped onion, both flours, chilli flakes, oregano and salt.
+Shape into tikkis and brush with the oil.
+Air fry at 180°C for 10 to 12 minutes, turning once, until golden.')
+            ) AS v(name, unit, recipe);
+        ]]></sql>
+        <!-- A food name that matches nothing gives a null food_item_id, which stops the migration. -->
+        <sql splitStatements="false" stripComments="false"><![CDATA[
+            INSERT INTO food_item_ingredients (meal_id, food_item_id, quantity_grams, serving_quantity, serving_unit, sequence_order)
+            SELECT m.id, f.id, v.grams, v.qty::numeric, v.unit::varchar, v.pos
+            FROM (VALUES
+                ('Vegetable Besan Chilla', 0, 'Besan (Chickpea Flour)', 75, NULL, NULL),
+                ('Vegetable Besan Chilla', 1, 'Onion', 40, NULL, NULL),
+                ('Vegetable Besan Chilla', 2, 'Tomato', 40, NULL, NULL),
+                ('Vegetable Besan Chilla', 3, 'Capsicum / Bell Pepper', 15, NULL, NULL),
+                ('Vegetable Besan Chilla', 4, 'Carrot', 25, NULL, NULL),
+                ('Vegetable Besan Chilla', 5, 'Green Chilli', 10, 2, 'piece'),
+                ('Vegetable Besan Chilla', 6, 'Coriander Leaves', 5, 5, 'tbsp'),
+                ('Vegetable Besan Chilla', 7, 'Cumin Seeds (Jeera)', 2, 1, 'tsp'),
+                ('Vegetable Besan Chilla', 8, 'Garam Masala / Mixed Spice Powder', 4, 2, 'tsp'),
+                ('Vegetable Besan Chilla', 9, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('Egg Poha', 0, 'Poha (dry, flattened rice)', 40, NULL, NULL),
+                ('Egg Poha', 1, 'Egg (whole, raw)', 50, 1, 'egg'),
+                ('Egg Poha', 2, 'Onion', 100, 1, 'piece'),
+                ('Egg Poha', 3, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Egg Poha', 4, 'Mustard Seeds (Rai)', 5, NULL, NULL),
+                ('Egg Poha', 5, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Egg Poha', 6, 'Turmeric Powder (Haldi)', 1, NULL, NULL),
+                ('Strawberry Banana Overnight Oats', 0, 'Oats', 70, 1.75, 'katori'),
+                ('Strawberry Banana Overnight Oats', 1, 'Almond Milk (unsweetened)', 60, NULL, NULL),
+                ('Strawberry Banana Overnight Oats', 2, 'Greek Yogurt / Hung Curd (low fat)', 30, 2, 'tbsp'),
+                ('Strawberry Banana Overnight Oats', 3, 'Banana', 50, 0.5, 'piece'),
+                ('Strawberry Banana Overnight Oats', 4, 'Strawberry', 100, NULL, NULL),
+                ('Rava Uttapam', 0, 'Sooji / Rava (Semolina)', 60, NULL, NULL),
+                ('Rava Uttapam', 1, 'Greek Yogurt / Hung Curd (low fat)', 35, NULL, NULL),
+                ('Rava Uttapam', 2, 'Onion', 20, NULL, NULL),
+                ('Rava Uttapam', 3, 'Green Chilli', 10, 2, 'piece'),
+                ('Rava Uttapam', 4, 'Coriander Leaves', 6, 6, 'tbsp'),
+                ('Rava Uttapam', 5, 'Garam Masala / Mixed Spice Powder', 4, 2, 'tsp'),
+                ('Rava Uttapam', 6, 'Mustard Seeds (Rai)', 4, NULL, NULL),
+                ('Rava Uttapam', 7, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Watermelon Mojito', 0, 'Watermelon (Tarbooz)', 150, 1, 'katori'),
+                ('Watermelon Mojito', 1, 'Apple Juice (unsweetened)', 50, 0.25, 'glass'),
+                ('Watermelon Mojito', 2, 'Lemon Juice', 5, 1, 'tsp'),
+                ('Chocolate Whey Milkshake', 0, 'Toned Milk', 100, 0.5, 'glass'),
+                ('Chocolate Whey Milkshake', 1, 'Banana', 50, 0.5, 'piece'),
+                ('Chocolate Whey Milkshake', 2, 'Dates (Khajoor)', 10, 1, 'piece'),
+                ('Chocolate Whey Milkshake', 3, 'Cocoa Powder (unsweetened)', 20, 4, 'tbsp'),
+                ('Chocolate Whey Milkshake', 4, 'Whey Protein Powder', 15, 0.5, 'scoop'),
+                ('Palak Paratha', 0, 'Whole Wheat Flour (Atta)', 25, NULL, NULL),
+                ('Palak Paratha', 1, 'Spinach (Palak)', 35, NULL, NULL),
+                ('Palak Paratha', 2, 'Garam Masala / Mixed Spice Powder', 2, 1, 'tsp'),
+                ('Palak Paratha', 3, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Palak Paratha', 4, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('Aloo Paratha', 0, 'Whole Wheat Flour (Atta)', 25, NULL, NULL),
+                ('Aloo Paratha', 1, 'Potato', 50, NULL, NULL),
+                ('Aloo Paratha', 2, 'Green Chilli', 10, 2, 'piece'),
+                ('Aloo Paratha', 3, 'Coriander Leaves', 5, 5, 'tbsp'),
+                ('Aloo Paratha', 4, 'Cumin Seeds (Jeera)', 3, 1.5, 'tsp'),
+                ('Aloo Paratha', 5, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Aloo Paratha', 6, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('Paneer Capsicum Paratha', 0, 'Whole Wheat Flour (Atta)', 25, NULL, NULL),
+                ('Paneer Capsicum Paratha', 1, 'Paneer (full fat)', 50, NULL, NULL),
+                ('Paneer Capsicum Paratha', 2, 'Onion', 20, NULL, NULL),
+                ('Paneer Capsicum Paratha', 3, 'Capsicum / Bell Pepper', 15, NULL, NULL),
+                ('Paneer Capsicum Paratha', 4, 'Garam Masala / Mixed Spice Powder', 2, 1, 'tsp'),
+                ('Paneer Capsicum Paratha', 5, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('Paneer Tikka', 0, 'Paneer (full fat)', 100, NULL, NULL),
+                ('Paneer Tikka', 1, 'Greek Yogurt / Hung Curd (low fat)', 50, NULL, NULL),
+                ('Paneer Tikka', 2, 'Onion Powder', 5, 2, 'tsp'),
+                ('Paneer Tikka', 3, 'Tomato Powder', 5, 2, 'tsp'),
+                ('Paneer Tikka', 4, 'Ginger', 3, 1.5, 'tsp'),
+                ('Paneer Tikka', 5, 'Garlic', 4, NULL, NULL),
+                ('Paneer Tikka', 6, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Paneer Tikka', 7, 'Garam Masala / Mixed Spice Powder', 7, 3.5, 'tsp'),
+                ('Paneer Tikka', 8, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Paneer Tikka', 9, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('Chicken Tikka', 0, 'Chicken Breast (raw)', 100, NULL, NULL),
+                ('Chicken Tikka', 1, 'Greek Yogurt / Hung Curd (low fat)', 50, NULL, NULL),
+                ('Chicken Tikka', 2, 'Onion Powder', 5, 2, 'tsp'),
+                ('Chicken Tikka', 3, 'Tomato Powder', 5, 2, 'tsp'),
+                ('Chicken Tikka', 4, 'Ginger', 3, 1.5, 'tsp'),
+                ('Chicken Tikka', 5, 'Garlic', 4, NULL, NULL),
+                ('Chicken Tikka', 6, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Chicken Tikka', 7, 'Garam Masala / Mixed Spice Powder', 7, 3.5, 'tsp'),
+                ('Chicken Tikka', 8, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Chicken Tikka', 9, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('Soya Chunks Popcorn', 0, 'Soya Chunks (dry)', 50, NULL, NULL),
+                ('Soya Chunks Popcorn', 1, 'Greek Yogurt / Hung Curd (low fat)', 30, 2, 'tbsp'),
+                ('Soya Chunks Popcorn', 2, 'Rice Flour', 20, 2, 'tbsp'),
+                ('Soya Chunks Popcorn', 3, 'Coriander Leaves', 4, 4, 'tbsp'),
+                ('Soya Chunks Popcorn', 4, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Soya Chunks Popcorn', 5, 'Garam Masala / Mixed Spice Powder', 6, 3, 'tsp'),
+                ('Soya Chunks Popcorn', 6, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('Chole Kebab', 0, 'Chickpeas / Kabuli Chana (cooked)', 150, 1, 'katori'),
+                ('Chole Kebab', 1, 'Potato', 100, NULL, NULL),
+                ('Chole Kebab', 2, 'Onion', 50, 0.5, 'piece'),
+                ('Chole Kebab', 3, 'Green Chilli', 10, 2, 'piece'),
+                ('Chole Kebab', 4, 'Coriander Leaves', 8, 8, 'tbsp'),
+                ('Chole Kebab', 5, 'Garam Masala / Mixed Spice Powder', 11, 5.5, 'tsp'),
+                ('Chole Kebab', 6, 'Red Chilli Powder', 3, 1.5, 'tsp'),
+                ('Chole Kebab', 7, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Chole Kebab', 8, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Air-Fried Paneer Pakoda', 0, 'Paneer (full fat)', 150, NULL, NULL),
+                ('Air-Fried Paneer Pakoda', 1, 'Besan (Chickpea Flour)', 15, NULL, NULL),
+                ('Air-Fried Paneer Pakoda', 2, 'Green Chilli', 10, 2, 'piece'),
+                ('Air-Fried Paneer Pakoda', 3, 'Coriander Leaves', 2, 2, 'tbsp'),
+                ('Air-Fried Paneer Pakoda', 4, 'Red Chilli Powder', 3, 1.5, 'tsp'),
+                ('Air-Fried Paneer Pakoda', 5, 'Garam Masala / Mixed Spice Powder', 6, 3, 'tsp'),
+                ('Air-Fried Paneer Pakoda', 6, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('Rose Shrikhand', 0, 'Greek Yogurt / Hung Curd (low fat)', 100, NULL, NULL),
+                ('Rose Shrikhand', 1, 'Rose Syrup', 14, NULL, NULL),
+                ('Rose Shrikhand', 2, 'Cardamom Powder (Elaichi)', 3, 1.5, 'tsp'),
+                ('Peanut Butter Muffin', 0, 'Almonds (Badam)', 7.5, 6.25, 'piece'),
+                ('Peanut Butter Muffin', 1, 'Oats', 6.25, NULL, NULL),
+                ('Peanut Butter Muffin', 2, 'Peanut Butter', 18.75, NULL, NULL),
+                ('Peanut Butter Muffin', 3, 'Honey', 10, NULL, NULL),
+                ('Peanut Butter Muffin', 4, 'Toned Milk', 5, NULL, NULL),
+                ('Phirni', 0, 'Toned Milk', 100, 0.5, 'glass'),
+                ('Phirni', 1, 'Basmati Rice (raw)', 35, NULL, NULL),
+                ('Phirni', 2, 'Almonds (Badam)', 6, 5, 'piece'),
+                ('Guava Ice Cream', 0, 'Guava (Amrood)', 50, 0.5, 'piece'),
+                ('Guava Ice Cream', 1, 'Greek Yogurt / Hung Curd (low fat)', 70, NULL, NULL),
+                ('Guava Ice Cream', 2, 'Whey Protein Powder', 15, 0.5, 'scoop'),
+                ('Guava Ice Cream', 3, 'Almonds (Badam)', 10, NULL, NULL),
+                ('Guava Ice Cream', 4, 'Cashews (Kaju)', 5, NULL, NULL),
+                ('Guava Ice Cream', 5, 'Honey', 10, NULL, NULL),
+                ('Gajar ka Halwa (No Added Sugar)', 0, 'Carrot', 100, NULL, NULL),
+                ('Gajar ka Halwa (No Added Sugar)', 1, 'Toned Milk', 60, NULL, NULL),
+                ('Gajar ka Halwa (No Added Sugar)', 2, 'Dates (Khajoor)', 35, 3.5, 'piece'),
+                ('Gajar ka Halwa (No Added Sugar)', 3, 'Almonds (Badam)', 8, NULL, NULL),
+                ('Gajar ka Halwa (No Added Sugar)', 4, 'Pistachios (Pista)', 9, NULL, NULL),
+                ('Chocolate Yogurt Bark', 0, 'Greek Yogurt / Hung Curd (low fat)', 100, NULL, NULL),
+                ('Chocolate Yogurt Bark', 1, 'Cocoa Powder (unsweetened)', 20, 4, 'tbsp'),
+                ('Chocolate Yogurt Bark', 2, 'Peanut Butter', 20, NULL, NULL),
+                ('Chocolate Yogurt Bark', 3, 'Honey', 10, NULL, NULL),
+                ('Chocolate Yogurt Bark', 4, 'Strawberry', 100, NULL, NULL),
+                ('Makhana Kheer', 0, 'Toned Milk', 120, NULL, NULL),
+                ('Makhana Kheer', 1, 'Makhana (Fox Nuts, roasted)', 20, NULL, NULL),
+                ('Makhana Kheer', 2, 'Almonds (Badam)', 10, NULL, NULL),
+                ('Badam Kulfi', 0, 'Almonds (Badam)', 32, NULL, NULL),
+                ('Badam Kulfi', 1, 'Cashews (Kaju)', 19, NULL, NULL),
+                ('Badam Kulfi', 2, 'Toned Milk', 50, 0.25, 'glass'),
+                ('Egg Curry', 0, 'Egg (whole, raw)', 100, 2, 'egg'),
+                ('Egg Curry', 1, 'Onion', 75, 0.75, 'piece'),
+                ('Egg Curry', 2, 'Tomato', 50, 0.5, 'piece'),
+                ('Egg Curry', 3, 'Ginger', 3, 1.5, 'tsp'),
+                ('Egg Curry', 4, 'Garlic', 4, NULL, NULL),
+                ('Egg Curry', 5, 'Red Chilli Powder', 3, 1.5, 'tsp'),
+                ('Egg Curry', 6, 'Coriander Powder (Dhania)', 5, 2.5, 'tsp'),
+                ('Egg Curry', 7, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Egg Curry', 8, 'Garam Masala / Mixed Spice Powder', 6, 3, 'tsp'),
+                ('Egg Curry', 9, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('High-Protein Egg Bhurji', 0, 'Egg (whole, raw)', 50, 1, 'egg'),
+                ('High-Protein Egg Bhurji', 1, 'Egg White', 165, 5, 'piece'),
+                ('High-Protein Egg Bhurji', 2, 'Onion', 60, NULL, NULL),
+                ('High-Protein Egg Bhurji', 3, 'Tomato', 50, 0.5, 'piece'),
+                ('High-Protein Egg Bhurji', 4, 'Capsicum / Bell Pepper', 30, NULL, NULL),
+                ('High-Protein Egg Bhurji', 5, 'Green Chilli', 10, 2, 'piece'),
+                ('High-Protein Egg Bhurji', 6, 'Coriander Leaves', 7, 7, 'tbsp'),
+                ('High-Protein Egg Bhurji', 7, 'Red Chilli Powder', 4, 2, 'tsp'),
+                ('High-Protein Egg Bhurji', 8, 'Coriander Powder (Dhania)', 4, 2, 'tsp'),
+                ('High-Protein Egg Bhurji', 9, 'Garam Masala / Mixed Spice Powder', 5, 2.5, 'tsp'),
+                ('High-Protein Egg Bhurji', 10, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('Spicy Fish Fry', 0, 'Tuna (raw)', 100, NULL, NULL),
+                ('Spicy Fish Fry', 1, 'Tomato', 50, 0.5, 'piece'),
+                ('Spicy Fish Fry', 2, 'Garlic', 8, NULL, NULL),
+                ('Spicy Fish Fry', 3, 'Ginger', 7, 3.5, 'tsp'),
+                ('Spicy Fish Fry', 4, 'Green Chilli', 10, 2, 'piece'),
+                ('Spicy Fish Fry', 5, 'Coriander Leaves', 5, 5, 'tbsp'),
+                ('Spicy Fish Fry', 6, 'Coriander Powder (Dhania)', 2, 1, 'tsp'),
+                ('Spicy Fish Fry', 7, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Spicy Fish Fry', 8, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Prawns Koliwada', 0, 'Prawns (raw)', 150, NULL, NULL),
+                ('Prawns Koliwada', 1, 'Besan (Chickpea Flour)', 15, NULL, NULL),
+                ('Prawns Koliwada', 2, 'Rice Flour', 10, 1, 'tbsp'),
+                ('Prawns Koliwada', 3, 'Cumin Seeds (Jeera)', 4, 2, 'tsp'),
+                ('Prawns Koliwada', 4, 'Red Chilli Powder', 3, 1.5, 'tsp'),
+                ('Prawns Koliwada', 5, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Garlic Fish Curry', 0, 'Rohu Fish (cooked)', 150, NULL, NULL),
+                ('Garlic Fish Curry', 1, 'Garlic', 15, 5, 'clove'),
+                ('Garlic Fish Curry', 2, 'Ginger', 10, 5, 'tsp'),
+                ('Garlic Fish Curry', 3, 'Tomato', 60, NULL, NULL),
+                ('Garlic Fish Curry', 4, 'Green Chilli', 20, 4, 'piece'),
+                ('Garlic Fish Curry', 5, 'Coriander Leaves', 5, 5, 'tbsp'),
+                ('Garlic Fish Curry', 6, 'Turmeric Powder (Haldi)', 2, NULL, NULL),
+                ('Garlic Fish Curry', 7, 'Red Chilli Powder', 3, 1.5, 'tsp'),
+                ('Garlic Fish Curry', 8, 'Coriander Powder (Dhania)', 3, 1.5, 'tsp'),
+                ('Garlic Fish Curry', 9, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Mutton Keema', 0, 'Mutton Mince (raw)', 80, NULL, NULL),
+                ('Mutton Keema', 1, 'Onion', 60, NULL, NULL),
+                ('Mutton Keema', 2, 'Tomato', 25, 0.25, 'piece'),
+                ('Mutton Keema', 3, 'Ginger', 3, 1.5, 'tsp'),
+                ('Mutton Keema', 4, 'Garlic', 4, NULL, NULL),
+                ('Mutton Keema', 5, 'Turmeric Powder (Haldi)', 2, NULL, NULL),
+                ('Mutton Keema', 6, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Mutton Keema', 7, 'Coriander Leaves', 5, 5, 'tbsp'),
+                ('Mutton Keema', 8, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Palak Paneer', 0, 'Spinach (Palak)', 75, NULL, NULL),
+                ('Palak Paneer', 1, 'Paneer (full fat)', 50, NULL, NULL),
+                ('Palak Paneer', 2, 'Tomato', 30, NULL, NULL),
+                ('Palak Paneer', 3, 'Onion', 40, NULL, NULL),
+                ('Palak Paneer', 4, 'Toned Milk', 50, 0.25, 'glass'),
+                ('Palak Paneer', 5, 'Ginger', 3, 1.5, 'tsp'),
+                ('Palak Paneer', 6, 'Garlic', 4, NULL, NULL),
+                ('Palak Paneer', 7, 'Garam Masala / Mixed Spice Powder', 5, 2.5, 'tsp'),
+                ('Palak Paneer', 8, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Palak Paneer', 9, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Palak Paneer', 10, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('Paneer Matar Masala', 0, 'Paneer (full fat)', 50, NULL, NULL),
+                ('Paneer Matar Masala', 1, 'Green Peas (Matar)', 20, NULL, NULL),
+                ('Paneer Matar Masala', 2, 'Toned Milk', 30, NULL, NULL),
+                ('Paneer Matar Masala', 3, 'Onion', 50, 0.5, 'piece'),
+                ('Paneer Matar Masala', 4, 'Tomato', 25, 0.25, 'piece'),
+                ('Paneer Matar Masala', 5, 'Ginger', 3, 1.5, 'tsp'),
+                ('Paneer Matar Masala', 6, 'Garlic', 4, NULL, NULL),
+                ('Paneer Matar Masala', 7, 'Green Chilli', 15, 3, 'piece'),
+                ('Paneer Matar Masala', 8, 'Red Chilli Powder', 3, 1.5, 'tsp'),
+                ('Paneer Matar Masala', 9, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Paneer Matar Masala', 10, 'Garam Masala / Mixed Spice Powder', 7, 3.5, 'tsp'),
+                ('Paneer Matar Masala', 11, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Paneer Bhurji (No Oil)', 0, 'Paneer (full fat)', 80, NULL, NULL),
+                ('Paneer Bhurji (No Oil)', 1, 'Onion', 60, NULL, NULL),
+                ('Paneer Bhurji (No Oil)', 2, 'Tomato', 50, 0.5, 'piece'),
+                ('Paneer Bhurji (No Oil)', 3, 'Capsicum / Bell Pepper', 30, NULL, NULL),
+                ('Paneer Bhurji (No Oil)', 4, 'Green Chilli', 10, 2, 'piece'),
+                ('Paneer Bhurji (No Oil)', 5, 'Coriander Leaves', 7, 7, 'tbsp'),
+                ('Paneer Bhurji (No Oil)', 6, 'Red Chilli Powder', 4, 2, 'tsp'),
+                ('Paneer Bhurji (No Oil)', 7, 'Coriander Powder (Dhania)', 4, 2, 'tsp'),
+                ('Paneer Bhurji (No Oil)', 8, 'Garam Masala / Mixed Spice Powder', 5, 2.5, 'tsp'),
+                ('Shahi Paneer', 0, 'Paneer (full fat)', 75, NULL, NULL),
+                ('Shahi Paneer', 1, 'Onion', 50, 0.5, 'piece'),
+                ('Shahi Paneer', 2, 'Tomato', 100, 1, 'piece'),
+                ('Shahi Paneer', 3, 'Garlic', 4, NULL, NULL),
+                ('Shahi Paneer', 4, 'Ginger', 3, 1.5, 'tsp'),
+                ('Shahi Paneer', 5, 'Cashews (Kaju)', 15, NULL, NULL),
+                ('Shahi Paneer', 6, 'Toned Milk', 20, NULL, NULL),
+                ('Shahi Paneer', 7, 'Kasuri Methi (dry)', 7, 3.5, 'tbsp'),
+                ('Shahi Paneer', 8, 'Coriander Powder (Dhania)', 3, 1.5, 'tsp'),
+                ('Shahi Paneer', 9, 'Red Chilli Powder', 4, 2, 'tsp'),
+                ('Shahi Paneer', 10, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Shahi Paneer', 11, 'Garam Masala / Mixed Spice Powder', 6, 3, 'tsp'),
+                ('Shahi Paneer', 12, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Soya Pulao', 0, 'Soya Chunks (dry)', 30, NULL, NULL),
+                ('Soya Pulao', 1, 'Basmati Rice (raw)', 50, NULL, NULL),
+                ('Soya Pulao', 2, 'Onion', 20, NULL, NULL),
+                ('Soya Pulao', 3, 'Tomato', 25, 0.25, 'piece'),
+                ('Soya Pulao', 4, 'Cumin Seeds (Jeera)', 2, 1, 'tsp'),
+                ('Soya Pulao', 5, 'Red Chilli Powder', 1, 0.5, 'tsp'),
+                ('Soya Pulao', 6, 'Turmeric Powder (Haldi)', 1, NULL, NULL),
+                ('Soya Pulao', 7, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Pizza Paratha', 0, 'Whole Wheat Flour (Atta)', 25, NULL, NULL),
+                ('Pizza Paratha', 1, 'Paneer (full fat)', 25, NULL, NULL),
+                ('Pizza Paratha', 2, 'Cheddar Cheese', 30, 1.5, 'slice'),
+                ('Pizza Paratha', 3, 'Capsicum / Bell Pepper', 15, NULL, NULL),
+                ('Pizza Paratha', 4, 'Carrot', 15, 0.25, 'piece'),
+                ('Pizza Paratha', 5, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Rajma Chawal', 0, 'Basmati Rice (raw)', 50, NULL, NULL),
+                ('Rajma Chawal', 1, 'Rajma / Kidney Beans (dry)', 50, NULL, NULL),
+                ('Rajma Chawal', 2, 'Onion', 75, 0.75, 'piece'),
+                ('Rajma Chawal', 3, 'Tomato', 50, 0.5, 'piece'),
+                ('Rajma Chawal', 4, 'Ginger', 3, 1.5, 'tsp'),
+                ('Rajma Chawal', 5, 'Garlic', 4, NULL, NULL),
+                ('Rajma Chawal', 6, 'Green Chilli', 10, 2, 'piece'),
+                ('Rajma Chawal', 7, 'Coriander Leaves', 8, 8, 'tbsp'),
+                ('Rajma Chawal', 8, 'Kasuri Methi (dry)', 8, 4, 'tbsp'),
+                ('Rajma Chawal', 9, 'Garam Masala / Mixed Spice Powder', 8, 4, 'tsp'),
+                ('Rajma Chawal', 10, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Rajma Chawal', 11, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Rajma Chawal', 12, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Kadhi Chawal', 0, 'Basmati Rice (raw)', 50, NULL, NULL),
+                ('Kadhi Chawal', 1, 'Besan (Chickpea Flour)', 25, NULL, NULL),
+                ('Kadhi Chawal', 2, 'Curd / Yogurt (full fat)', 50, NULL, NULL),
+                ('Kadhi Chawal', 3, 'Green Chilli', 10, 2, 'piece'),
+                ('Kadhi Chawal', 4, 'Coriander Leaves', 8, 8, 'tbsp'),
+                ('Kadhi Chawal', 5, 'Mustard Seeds (Rai)', 4, NULL, NULL),
+                ('Kadhi Chawal', 6, 'Turmeric Powder (Haldi)', 1, NULL, NULL),
+                ('Kadhi Chawal', 7, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Paneer Matar Rice Bowl', 0, 'Basmati Rice (raw)', 50, NULL, NULL),
+                ('Paneer Matar Rice Bowl', 1, 'Paneer (full fat)', 50, NULL, NULL),
+                ('Paneer Matar Rice Bowl', 2, 'Green Peas (Matar)', 25, NULL, NULL),
+                ('Paneer Matar Rice Bowl', 3, 'Tomato', 100, 1, 'piece'),
+                ('Paneer Matar Rice Bowl', 4, 'Onion', 50, 0.5, 'piece'),
+                ('Paneer Matar Rice Bowl', 5, 'Garam Masala / Mixed Spice Powder', 5, 2.5, 'tsp'),
+                ('Paneer Matar Rice Bowl', 6, 'Coriander Leaves', 4, 4, 'tbsp'),
+                ('Paneer Matar Rice Bowl', 7, 'Red Chilli Powder', 4, 2, 'tsp'),
+                ('Paneer Matar Rice Bowl', 8, 'Turmeric Powder (Haldi)', 1, NULL, NULL),
+                ('Prawns Biryani', 0, 'Basmati Rice (raw)', 50, NULL, NULL),
+                ('Prawns Biryani', 1, 'Prawns (raw)', 90, NULL, NULL),
+                ('Prawns Biryani', 2, 'Onion', 60, NULL, NULL),
+                ('Prawns Biryani', 3, 'Curd / Yogurt (full fat)', 30, NULL, NULL),
+                ('Prawns Biryani', 4, 'Ginger', 3, 1.5, 'tsp'),
+                ('Prawns Biryani', 5, 'Garlic', 4, NULL, NULL),
+                ('Prawns Biryani', 6, 'Coriander Leaves', 8, 8, 'tbsp'),
+                ('Prawns Biryani', 7, 'Garam Masala / Mixed Spice Powder', 11, 5.5, 'tsp'),
+                ('Prawns Biryani', 8, 'Red Chilli Powder', 3, 1.5, 'tsp'),
+                ('Prawns Biryani', 9, 'Cumin Seeds (Jeera)', 2, 1, 'tsp'),
+                ('Prawns Biryani', 10, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Chicken Biryani', 0, 'Basmati Rice (raw)', 50, NULL, NULL),
+                ('Chicken Biryani', 1, 'Chicken Breast (raw)', 90, NULL, NULL),
+                ('Chicken Biryani', 2, 'Onion', 60, NULL, NULL),
+                ('Chicken Biryani', 3, 'Curd / Yogurt (full fat)', 30, NULL, NULL),
+                ('Chicken Biryani', 4, 'Ginger', 3, 1.5, 'tsp'),
+                ('Chicken Biryani', 5, 'Garlic', 4, NULL, NULL),
+                ('Chicken Biryani', 6, 'Coriander Leaves', 8, 8, 'tbsp'),
+                ('Chicken Biryani', 7, 'Garam Masala / Mixed Spice Powder', 11, 5.5, 'tsp'),
+                ('Chicken Biryani', 8, 'Red Chilli Powder', 3, 1.5, 'tsp'),
+                ('Chicken Biryani', 9, 'Cumin Seeds (Jeera)', 2, 1, 'tsp'),
+                ('Chicken Biryani', 10, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Masala Bhindi', 0, 'Okra (Bhindi)', 100, NULL, NULL),
+                ('Masala Bhindi', 1, 'Onion', 50, 0.5, 'piece'),
+                ('Masala Bhindi', 2, 'Tomato', 50, 0.5, 'piece'),
+                ('Masala Bhindi', 3, 'Garlic', 4, NULL, NULL),
+                ('Masala Bhindi', 4, 'Ginger', 5, 2.5, 'tsp'),
+                ('Masala Bhindi', 5, 'Green Chilli', 10, 2, 'piece'),
+                ('Masala Bhindi', 6, 'Cumin Seeds (Jeera)', 3, 1.5, 'tsp'),
+                ('Masala Bhindi', 7, 'Red Chilli Powder', 4, 2, 'tsp'),
+                ('Masala Bhindi', 8, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Masala Bhindi', 9, 'Garam Masala / Mixed Spice Powder', 5, 2.5, 'tsp'),
+                ('Masala Bhindi', 10, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Aloo Beans', 0, 'Potato', 100, NULL, NULL),
+                ('Aloo Beans', 1, 'Green Beans (French Beans)', 30, NULL, NULL),
+                ('Aloo Beans', 2, 'Cumin Seeds (Jeera)', 5, 2.5, 'tsp'),
+                ('Aloo Beans', 3, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Aloo Beans', 4, 'Garam Masala / Mixed Spice Powder', 3, 1.5, 'tsp'),
+                ('Aloo Beans', 5, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Soya Matar', 0, 'Soya Chunks (dry)', 50, NULL, NULL),
+                ('Soya Matar', 1, 'Green Peas (Matar)', 40, NULL, NULL),
+                ('Soya Matar', 2, 'Onion', 60, NULL, NULL),
+                ('Soya Matar', 3, 'Ginger', 4, 2, 'tsp'),
+                ('Soya Matar', 4, 'Garlic', 7, NULL, NULL),
+                ('Soya Matar', 5, 'Coriander Powder (Dhania)', 5, 2.5, 'tsp'),
+                ('Soya Matar', 6, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Soya Matar', 7, 'Garam Masala / Mixed Spice Powder', 2, 1, 'tsp'),
+                ('Soya Matar', 8, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Aloo Gobi', 0, 'Potato', 100, NULL, NULL),
+                ('Aloo Gobi', 1, 'Cauliflower (Gobi)', 40, NULL, NULL),
+                ('Aloo Gobi', 2, 'Onion', 50, 0.5, 'piece'),
+                ('Aloo Gobi', 3, 'Green Chilli', 10, 2, 'piece'),
+                ('Aloo Gobi', 4, 'Ginger', 3, 1.5, 'tsp'),
+                ('Aloo Gobi', 5, 'Coriander Leaves', 8, 8, 'tbsp'),
+                ('Aloo Gobi', 6, 'Cumin Seeds (Jeera)', 5, 2.5, 'tsp'),
+                ('Aloo Gobi', 7, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Aloo Gobi', 8, 'Garam Masala / Mixed Spice Powder', 3, 1.5, 'tsp'),
+                ('Aloo Gobi', 9, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Methi Matar Malai', 0, 'Fenugreek Leaves (Methi)', 100, NULL, NULL),
+                ('Methi Matar Malai', 1, 'Green Peas (Matar)', 20, NULL, NULL),
+                ('Methi Matar Malai', 2, 'Toned Milk', 30, NULL, NULL),
+                ('Methi Matar Malai', 3, 'Onion', 50, 0.5, 'piece'),
+                ('Methi Matar Malai', 4, 'Tomato', 25, 0.25, 'piece'),
+                ('Methi Matar Malai', 5, 'Ginger', 3, 1.5, 'tsp'),
+                ('Methi Matar Malai', 6, 'Garlic', 4, NULL, NULL),
+                ('Methi Matar Malai', 7, 'Green Chilli', 15, 3, 'piece'),
+                ('Methi Matar Malai', 8, 'Red Chilli Powder', 3, 1.5, 'tsp'),
+                ('Methi Matar Malai', 9, 'Turmeric Powder (Haldi)', 0.5, NULL, NULL),
+                ('Methi Matar Malai', 10, 'Garam Masala / Mixed Spice Powder', 7, 3.5, 'tsp'),
+                ('Methi Matar Malai', 11, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Matki ki Sabzi', 0, 'Matki / Moth Beans (cooked)', 50, NULL, NULL),
+                ('Matki ki Sabzi', 1, 'Mustard Seeds (Rai)', 8, NULL, NULL),
+                ('Matki ki Sabzi', 2, 'Green Chilli', 10, 2, 'piece'),
+                ('Matki ki Sabzi', 3, 'Coriander Powder (Dhania)', 4, 2, 'tsp'),
+                ('Matki ki Sabzi', 4, 'Red Chilli Powder', 3, 1.5, 'tsp'),
+                ('Matki ki Sabzi', 5, 'Lemon Juice', 5, 1, 'tsp'),
+                ('Matki ki Sabzi', 6, 'Garam Masala / Mixed Spice Powder', 4, 2, 'tsp'),
+                ('Matki ki Sabzi', 7, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Bhaji (for Pav Bhaji)', 0, 'Carrot', 70, NULL, NULL),
+                ('Bhaji (for Pav Bhaji)', 1, 'Tomato', 70, NULL, NULL),
+                ('Bhaji (for Pav Bhaji)', 2, 'Onion', 60, NULL, NULL),
+                ('Bhaji (for Pav Bhaji)', 3, 'Capsicum / Bell Pepper', 60, NULL, NULL),
+                ('Bhaji (for Pav Bhaji)', 4, 'Pumpkin (Kaddu)', 70, NULL, NULL),
+                ('Bhaji (for Pav Bhaji)', 5, 'Green Peas (Matar)', 50, NULL, NULL),
+                ('Bhaji (for Pav Bhaji)', 6, 'Garlic', 4, NULL, NULL),
+                ('Bhaji (for Pav Bhaji)', 7, 'Ginger', 3, 1.5, 'tsp'),
+                ('Bhaji (for Pav Bhaji)', 8, 'Coriander Leaves', 4, 4, 'tbsp'),
+                ('Bhaji (for Pav Bhaji)', 9, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Bhaji (for Pav Bhaji)', 10, 'Garam Masala / Mixed Spice Powder', 8, 4, 'tsp'),
+                ('Bhaji (for Pav Bhaji)', 11, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Veg Handi', 0, 'Paneer (full fat)', 50, NULL, NULL),
+                ('Veg Handi', 1, 'Cauliflower (Gobi)', 15, NULL, NULL),
+                ('Veg Handi', 2, 'Carrot', 15, 0.25, 'piece'),
+                ('Veg Handi', 3, 'Capsicum / Bell Pepper', 25, NULL, NULL),
+                ('Veg Handi', 4, 'Green Beans (French Beans)', 15, NULL, NULL),
+                ('Veg Handi', 5, 'Mushroom (Button)', 20, NULL, NULL),
+                ('Veg Handi', 6, 'Onion', 30, NULL, NULL),
+                ('Veg Handi', 7, 'Tomato', 20, NULL, NULL),
+                ('Veg Handi', 8, 'Ginger', 5, 2.5, 'tsp'),
+                ('Veg Handi', 9, 'Garlic', 5, NULL, NULL),
+                ('Veg Handi', 10, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Veg Handi', 11, 'Garam Masala / Mixed Spice Powder', 2, 1, 'tsp'),
+                ('Veg Handi', 12, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Veg Keema', 0, 'Paneer (full fat)', 30, NULL, NULL),
+                ('Veg Keema', 1, 'Mushroom (Button)', 40, NULL, NULL),
+                ('Veg Keema', 2, 'Onion', 50, 0.5, 'piece'),
+                ('Veg Keema', 3, 'Tomato', 25, 0.25, 'piece'),
+                ('Veg Keema', 4, 'Ginger', 3, 1.5, 'tsp'),
+                ('Veg Keema', 5, 'Garlic', 4, NULL, NULL),
+                ('Veg Keema', 6, 'Green Chilli', 10, 2, 'piece'),
+                ('Veg Keema', 7, 'Kasuri Methi (dry)', 3, 1.5, 'tbsp'),
+                ('Veg Keema', 8, 'Garam Masala / Mixed Spice Powder', 4, 2, 'tsp'),
+                ('Veg Keema', 9, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Chana Aloo Sukhi Sabzi', 0, 'Chickpeas / Kabuli Chana (cooked)', 150, 1, 'katori'),
+                ('Chana Aloo Sukhi Sabzi', 1, 'Potato', 100, NULL, NULL),
+                ('Chana Aloo Sukhi Sabzi', 2, 'Onion', 50, 0.5, 'piece'),
+                ('Chana Aloo Sukhi Sabzi', 3, 'Tomato', 50, 0.5, 'piece'),
+                ('Chana Aloo Sukhi Sabzi', 4, 'Green Chilli', 10, 2, 'piece'),
+                ('Chana Aloo Sukhi Sabzi', 5, 'Ginger', 3, 1.5, 'tsp'),
+                ('Chana Aloo Sukhi Sabzi', 6, 'Garlic', 4, NULL, NULL),
+                ('Chana Aloo Sukhi Sabzi', 7, 'Red Chilli Powder', 3, 1.5, 'tsp'),
+                ('Chana Aloo Sukhi Sabzi', 8, 'Coriander Powder (Dhania)', 3, 1.5, 'tsp'),
+                ('Chana Aloo Sukhi Sabzi', 9, 'Garam Masala / Mixed Spice Powder', 4, 2, 'tsp'),
+                ('Chana Aloo Sukhi Sabzi', 10, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Dal Makhani (No Oil)', 0, 'Urad Dal (dry)', 75, NULL, NULL),
+                ('Dal Makhani (No Oil)', 1, 'Rajma / Kidney Beans (dry)', 25, NULL, NULL),
+                ('Dal Makhani (No Oil)', 2, 'Onion', 80, NULL, NULL),
+                ('Dal Makhani (No Oil)', 3, 'Tomato', 140, NULL, NULL),
+                ('Dal Makhani (No Oil)', 4, 'Green Chilli', 10, 2, 'piece'),
+                ('Dal Makhani (No Oil)', 5, 'Ginger', 3, 1.5, 'tsp'),
+                ('Dal Makhani (No Oil)', 6, 'Garlic', 3, 1, 'clove'),
+                ('Dal Makhani (No Oil)', 7, 'Cumin Seeds (Jeera)', 2, 1, 'tsp'),
+                ('Dal Makhani (No Oil)', 8, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Dal Makhani (No Oil)', 9, 'Red Chilli Powder', 1, 0.5, 'tsp'),
+                ('Dal Makhani (No Oil)', 10, 'Garam Masala / Mixed Spice Powder', 1, 0.5, 'tsp'),
+                ('Dal Makhani (No Oil)', 11, 'Curd / Yogurt (full fat)', 50, NULL, NULL),
+                ('Chicken Burger', 0, 'Chicken Mince (raw)', 100, NULL, NULL),
+                ('Chicken Burger', 1, 'Burger Bun', 50, 1, 'piece'),
+                ('Chicken Burger', 2, 'Egg White', 20, NULL, NULL),
+                ('Chicken Burger', 3, 'Light Mayonnaise', 20, NULL, NULL),
+                ('Chicken Burger', 4, 'Lettuce', 20, NULL, NULL),
+                ('Green Spaghetti', 0, 'Pasta (dry)', 50, NULL, NULL),
+                ('Green Spaghetti', 1, 'Green Peas (Matar)', 70, NULL, NULL),
+                ('Green Spaghetti', 2, 'Paneer (full fat)', 70, NULL, NULL),
+                ('Green Spaghetti', 3, 'Garlic', 9, 3, 'clove'),
+                ('Green Spaghetti', 4, 'Toned Milk', 20, NULL, NULL),
+                ('Green Spaghetti', 5, 'Olive Oil', 5, 1, 'tsp'),
+                ('Paneer Corn Sandwich', 0, 'Brown Bread (whole wheat)', 100, NULL, NULL),
+                ('Paneer Corn Sandwich', 1, 'Paneer (full fat)', 70, NULL, NULL),
+                ('Paneer Corn Sandwich', 2, 'Sweet Corn (boiled)', 15, NULL, NULL),
+                ('Paneer Corn Sandwich', 3, 'Capsicum / Bell Pepper', 15, NULL, NULL),
+                ('Paneer Corn Sandwich', 4, 'Tomato', 25, 0.25, 'piece'),
+                ('Paneer Corn Sandwich', 5, 'Onion', 20, NULL, NULL),
+                ('Paneer Corn Sandwich', 6, 'Garam Masala / Mixed Spice Powder', 5, 2.5, 'tsp'),
+                ('Paneer Corn Sandwich', 7, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('Chilli Chicken', 0, 'Chicken Breast (raw)', 160, NULL, NULL),
+                ('Chilli Chicken', 1, 'Tomato', 100, 1, 'piece'),
+                ('Chilli Chicken', 2, 'Onion', 100, 1, 'piece'),
+                ('Chilli Chicken', 3, 'Capsicum / Bell Pepper', 50, NULL, NULL),
+                ('Chilli Chicken', 4, 'Soy Sauce', 8, NULL, NULL),
+                ('Chilli Chicken', 5, 'Tomato Ketchup', 16, 1, 'tbsp'),
+                ('Chilli Chicken', 6, 'Coconut Oil', 5, 1, 'tsp'),
+                ('Chicken Crust Pizza', 0, 'Chicken Breast (raw)', 100, NULL, NULL),
+                ('Chicken Crust Pizza', 1, 'Egg (whole, raw)', 100, 2, 'egg'),
+                ('Chicken Crust Pizza', 2, 'Mozzarella Cheese', 30, NULL, NULL),
+                ('Chicken Crust Pizza', 3, 'Tomato', 100, 1, 'piece'),
+                ('Chicken Crust Pizza', 4, 'Pizza Sauce', 20, NULL, NULL),
+                ('Chicken Crust Pizza', 5, 'Coriander Leaves', 5, 5, 'tbsp'),
+                ('Chicken Crust Pizza', 6, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Hara Bhara Kebab', 0, 'Spinach (Palak)', 70, NULL, NULL),
+                ('Hara Bhara Kebab', 1, 'Capsicum / Bell Pepper', 40, NULL, NULL),
+                ('Hara Bhara Kebab', 2, 'Green Peas (Matar)', 50, NULL, NULL),
+                ('Hara Bhara Kebab', 3, 'Besan (Chickpea Flour)', 30, NULL, NULL),
+                ('Hara Bhara Kebab', 4, 'Red Chilli Powder', 4, 2, 'tsp'),
+                ('Hara Bhara Kebab', 5, 'Cumin Seeds (Jeera)', 4, 2, 'tsp'),
+                ('Hara Bhara Kebab', 6, 'Coriander Powder (Dhania)', 10, 5, 'tsp'),
+                ('Hara Bhara Kebab', 7, 'Mustard Oil', 2.5, 0.5, 'tsp'),
+                ('Penne and Cheese', 0, 'Pasta (dry)', 40, NULL, NULL),
+                ('Penne and Cheese', 1, 'Almond Milk (unsweetened)', 20, NULL, NULL),
+                ('Penne and Cheese', 2, 'Mozzarella Cheese', 20, NULL, NULL),
+                ('Penne and Cheese', 3, 'Cheddar Cheese', 15, 0.75, 'slice'),
+                ('Penne and Cheese', 4, 'Garam Masala / Mixed Spice Powder', 5, 2.5, 'tsp'),
+                ('Banana Chips', 0, 'Banana', 200, 2, 'piece'),
+                ('Banana Chips', 1, 'Coconut Oil', 5, 1, 'tsp'),
+                ('Banana Chips', 2, 'Turmeric Powder (Haldi)', 1, NULL, NULL),
+                ('Vegetable Manchow Soup', 0, 'Mushroom (Button)', 150, NULL, NULL),
+                ('Vegetable Manchow Soup', 1, 'Onion', 100, 1, 'piece'),
+                ('Vegetable Manchow Soup', 2, 'Green Beans (French Beans)', 60, NULL, NULL),
+                ('Vegetable Manchow Soup', 3, 'Cabbage', 50, NULL, NULL),
+                ('Vegetable Manchow Soup', 4, 'Capsicum / Bell Pepper', 50, NULL, NULL),
+                ('Vegetable Manchow Soup', 5, 'Carrot', 50, NULL, NULL),
+                ('Vegetable Manchow Soup', 6, 'Garlic', 6, 2, 'clove'),
+                ('Vegetable Manchow Soup', 7, 'Ginger', 4, 2, 'tsp'),
+                ('Vegetable Manchow Soup', 8, 'Green Chilli', 10, 2, 'piece'),
+                ('Vegetable Manchow Soup', 9, 'Soy Sauce', 8, NULL, NULL),
+                ('Vegetable Manchow Soup', 10, 'Corn Flour (starch)', 7, NULL, NULL),
+                ('Vegetable Manchow Soup', 11, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Boiled Chana Chaat', 0, 'Chickpeas / Kabuli Chana (cooked)', 40, NULL, NULL),
+                ('Boiled Chana Chaat', 1, 'Potato', 20, NULL, NULL),
+                ('Boiled Chana Chaat', 2, 'Onion', 20, NULL, NULL),
+                ('Boiled Chana Chaat', 3, 'Tomato', 20, NULL, NULL),
+                ('Boiled Chana Chaat', 4, 'Cabbage', 15, NULL, NULL),
+                ('Boiled Chana Chaat', 5, 'Beetroot (boiled)', 15, NULL, NULL),
+                ('Boiled Chana Chaat', 6, 'Green Chilli', 10, 2, 'piece'),
+                ('Boiled Chana Chaat', 7, 'Coriander Leaves', 4, 4, 'tbsp'),
+                ('Boiled Chana Chaat', 8, 'Cumin Seeds (Jeera)', 2, 1, 'tsp'),
+                ('Boiled Chana Chaat', 9, 'Lemon Juice', 5, 1, 'tsp'),
+                ('Cheese Corn Chaat', 0, 'Sweet Corn (boiled)', 40, NULL, NULL),
+                ('Cheese Corn Chaat', 1, 'Cheddar Cheese', 20, 1, 'slice'),
+                ('Cheese Corn Chaat', 2, 'Onion', 25, 0.25, 'piece'),
+                ('Cheese Corn Chaat', 3, 'Capsicum / Bell Pepper', 20, NULL, NULL),
+                ('Cheese Corn Chaat', 4, 'Butter', 3, NULL, NULL),
+                ('Aloo Cheese Tikki', 0, 'Potato', 150, 1.25, 'piece'),
+                ('Aloo Cheese Tikki', 1, 'Cheddar Cheese', 30, 1.5, 'slice'),
+                ('Aloo Cheese Tikki', 2, 'Green Peas (Matar)', 20, NULL, NULL),
+                ('Aloo Cheese Tikki', 3, 'Onion', 25, 0.25, 'piece'),
+                ('Aloo Cheese Tikki', 4, 'Maida (Refined Flour)', 5, NULL, NULL),
+                ('Aloo Cheese Tikki', 5, 'Corn Flour (starch)', 5, NULL, NULL),
+                ('Aloo Cheese Tikki', 6, 'Red Chilli Powder', 2, 1, 'tsp'),
+                ('Aloo Cheese Tikki', 7, 'Mustard Oil', 2.5, 0.5, 'tsp')
+            ) AS v(meal, pos, food, grams, qty, unit)
+            LEFT JOIN food_items m ON m.name = v.meal AND m.coach_id IS NULL AND m.is_meal
+            LEFT JOIN food_items f ON f.name = v.food AND f.coach_id IS NULL AND NOT f.is_meal;
+        ]]></sql>
+        <!-- Built-in meals still at their placeholder of 0 kcal are the ones just added. -->
+        <sql splitStatements="false" stripComments="false"><![CDATA[
+            UPDATE food_items m SET
+                serving_grams     = t.grams,
+                calories_per_100g = round(t.kcal / t.grams, 2),
+                protein_per_100g  = round(t.protein / t.grams, 2),
+                carbs_per_100g    = round(t.carbs / t.grams, 2),
+                fat_per_100g      = round(t.fat / t.grams, 2),
+                fiber_per_100g    = round(t.fiber / t.grams, 2)
+            FROM (SELECT i.meal_id, sum(i.quantity_grams) AS grams,
+                         sum(i.quantity_grams * f.calories_per_100g) AS kcal, sum(i.quantity_grams * f.protein_per_100g) AS protein,
+                         sum(i.quantity_grams * f.carbs_per_100g) AS carbs, sum(i.quantity_grams * f.fat_per_100g) AS fat,
+                         sum(i.quantity_grams * f.fiber_per_100g) AS fiber
+                  FROM food_item_ingredients i JOIN food_items f ON f.id = i.food_item_id GROUP BY i.meal_id) t
+            WHERE m.id = t.meal_id AND m.coach_id IS NULL AND m.calories_per_100g = 0;
+        ]]></sql>
+        <rollback>
+            <sql>DELETE FROM food_item_ingredients WHERE meal_id IN (SELECT id FROM food_items WHERE is_meal AND coach_id IS NULL AND name IN (
+                'Vegetable Besan Chilla', 'Egg Poha', 'Strawberry Banana Overnight Oats', 'Rava Uttapam', 'Watermelon Mojito',
+                'Chocolate Whey Milkshake', 'Palak Paratha', 'Aloo Paratha', 'Paneer Capsicum Paratha', 'Paneer Tikka',
+                'Chicken Tikka', 'Soya Chunks Popcorn', 'Chole Kebab', 'Air-Fried Paneer Pakoda', 'Rose Shrikhand',
+                'Peanut Butter Muffin', 'Phirni', 'Guava Ice Cream', 'Gajar ka Halwa (No Added Sugar)', 'Chocolate Yogurt Bark',
+                'Makhana Kheer', 'Badam Kulfi', 'Egg Curry', 'High-Protein Egg Bhurji', 'Spicy Fish Fry',
+                'Prawns Koliwada', 'Garlic Fish Curry', 'Mutton Keema', 'Palak Paneer', 'Paneer Matar Masala',
+                'Paneer Bhurji (No Oil)', 'Shahi Paneer', 'Soya Pulao', 'Pizza Paratha', 'Rajma Chawal',
+                'Kadhi Chawal', 'Paneer Matar Rice Bowl', 'Prawns Biryani', 'Chicken Biryani', 'Masala Bhindi',
+                'Aloo Beans', 'Soya Matar', 'Aloo Gobi', 'Methi Matar Malai', 'Matki ki Sabzi',
+                'Bhaji (for Pav Bhaji)', 'Veg Handi', 'Veg Keema', 'Chana Aloo Sukhi Sabzi', 'Dal Makhani (No Oil)',
+                'Chicken Burger', 'Green Spaghetti', 'Paneer Corn Sandwich', 'Chilli Chicken', 'Chicken Crust Pizza',
+                'Hara Bhara Kebab', 'Penne and Cheese', 'Banana Chips', 'Vegetable Manchow Soup', 'Boiled Chana Chaat',
+                'Cheese Corn Chaat', 'Aloo Cheese Tikki'));</sql>
+            <sql>DELETE FROM food_items WHERE is_meal AND coach_id IS NULL AND name IN (
+                'Vegetable Besan Chilla', 'Egg Poha', 'Strawberry Banana Overnight Oats', 'Rava Uttapam', 'Watermelon Mojito',
+                'Chocolate Whey Milkshake', 'Palak Paratha', 'Aloo Paratha', 'Paneer Capsicum Paratha', 'Paneer Tikka',
+                'Chicken Tikka', 'Soya Chunks Popcorn', 'Chole Kebab', 'Air-Fried Paneer Pakoda', 'Rose Shrikhand',
+                'Peanut Butter Muffin', 'Phirni', 'Guava Ice Cream', 'Gajar ka Halwa (No Added Sugar)', 'Chocolate Yogurt Bark',
+                'Makhana Kheer', 'Badam Kulfi', 'Egg Curry', 'High-Protein Egg Bhurji', 'Spicy Fish Fry',
+                'Prawns Koliwada', 'Garlic Fish Curry', 'Mutton Keema', 'Palak Paneer', 'Paneer Matar Masala',
+                'Paneer Bhurji (No Oil)', 'Shahi Paneer', 'Soya Pulao', 'Pizza Paratha', 'Rajma Chawal',
+                'Kadhi Chawal', 'Paneer Matar Rice Bowl', 'Prawns Biryani', 'Chicken Biryani', 'Masala Bhindi',
+                'Aloo Beans', 'Soya Matar', 'Aloo Gobi', 'Methi Matar Malai', 'Matki ki Sabzi',
+                'Bhaji (for Pav Bhaji)', 'Veg Handi', 'Veg Keema', 'Chana Aloo Sukhi Sabzi', 'Dal Makhani (No Oil)',
+                'Chicken Burger', 'Green Spaghetti', 'Paneer Corn Sandwich', 'Chilli Chicken', 'Chicken Crust Pizza',
+                'Hara Bhara Kebab', 'Penne and Cheese', 'Banana Chips', 'Vegetable Manchow Soup', 'Boiled Chana Chaat',
+                'Cheese Corn Chaat', 'Aloo Cheese Tikki');</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
