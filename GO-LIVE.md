@@ -2,7 +2,7 @@
 
 Everything that must change before NutriCoach takes a real payment from a real
 coach. Written 2026-09-18, last checked against `master` in all three repos on
-2026-12-23.
+2026-12-23. Notifications added 2026-12-24.
 
 Every item below was verified against the code, not assumed. Where something is
 **unverifiable locally**, it says so rather than pretending it passed.
@@ -103,6 +103,27 @@ logged as `FAILED`.
 WhatsApp also requires that people have agreed to be messaged, so coaches should
 have each client's OK before adding their number.
 
+### 1.7 Notifications need keys
+
+Without them everything still works, but the Notifications switch is hidden and
+clients get WhatsApp only. Coaches then get no alert at all when a client writes.
+
+**Browsers.** Run `npx web-push generate-vapid-keys` once and set `VAPID_PUBLIC_KEY`
+and `VAPID_PRIVATE_KEY` on the backend. Keep the pair: changing it later turns
+notifications off for everyone who had them on.
+
+**Android app.**
+
+1. Create a free project at console.firebase.google.com and add an Android app with
+   the package name `com.nutricoach.client`.
+2. Put the downloaded `google-services.json` in `nutricoach-android/app/` and rebuild.
+3. In Project settings → Service accounts, generate a private key. Set
+   `FIREBASE_SERVICE_ACCOUNT` on the backend to that file's contents, as JSON or
+   base64. This one is a secret: never commit it.
+
+On an iPhone, notifications only work after the site is added to the Home Screen
+(iOS 16.4 or later). The page says so.
+
 ---
 
 ## 2. Environment variables
@@ -127,6 +148,9 @@ Optional but strongly recommended:
 ```
 SENTRY_DSN                      # unset = Sentry off and you fly blind on 500s
 SENTRY_ENVIRONMENT              # defaults to "production"
+VAPID_PUBLIC_KEY  VAPID_PRIVATE_KEY   # browser notifications, see §1.7
+VAPID_SUBJECT                   # mailto: or https: address; defaults to PORTAL_URL
+FIREBASE_SERVICE_ACCOUNT        # Android notifications, see §1.7
 ```
 
 Leave `MSG91_DEV_MODE` and `RAZORPAY_DEV_MODE` **unset** — both default to false.
@@ -219,22 +243,29 @@ These are not known failures. They are things nobody has ever seen work.
 
 ---
 
+- **Notifications on real devices.** Browser push was delivered for real in desktop
+  Chrome on 2026-12-24. An iPhone, Firefox and Android with a real Firebase project
+  are untested. Turn it on in Profile, have the other side send a message, and check
+  that tapping the notification opens the chat.
+
+---
+
 ## 5. Unfinished UI a paying coach will see
 
 - **Live Sync** column on the Programs list is decorative by design. Build it or
   remove it before the first paying coach.
 
 Everything else unfinished is hidden from the menus by a flag in
-`nutricoach-web/lib/features.ts`: Recipe Books, Habits (Tasks, Metric Groups),
-Forms, and the Tasks and Food Journal tabs on a client. Leave those flags off until
-the pages are real.
+`nutricoach-web/lib/features.ts`: Recipe Books, Metric Groups, and the Food Journal
+tab on a client. Leave those flags off until the pages are real.
 
 ---
 
 ## 6. Suggested order
 
 1. Fill in `lib/legal.ts`, get the policies reviewed (§1.1, §1.2)
-2. Create the Razorpay live plans and wire the webhook (§1.4)
+2. Create the Razorpay live plans and wire the webhook (§1.4), and generate the
+   notification keys (§1.7)
 3. Set up hosting + all environment variables, confirm both dev-mode flags are
    off (§1.3, §2)
 4. Turn CI back on (§3)

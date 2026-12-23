@@ -104,4 +104,7 @@
     <!-- Custom forms, check-in questions, habits and tasks -->
     <include file="db/changelog/changes/043-forms-and-habits.xml"/>
 
+    <!-- Browsers and phones that get push notifications -->
+    <include file="db/changelog/changes/044-push-notifications.xml"/>
+
 </databaseChangeLog>

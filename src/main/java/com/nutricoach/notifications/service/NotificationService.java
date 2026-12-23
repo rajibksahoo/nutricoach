@@ -20,6 +20,7 @@ import java.util.Map;
 public class NotificationService {
 
     private final WatiService watiService;
+    private final PushService pushService;
     private final NotificationLogRepository notificationLogRepository;
 
     /**
@@ -56,13 +57,46 @@ public class NotificationService {
         }
     }
 
-    /** For messages that must neither slow down nor fail what the coach is doing. */
-    @Async
-    public void sendWhatsAppInBackground(Client client, WhatsAppTemplate template, Map<String, String> params) {
-        try {
+    /** Tells a client something: by push if they have it on, otherwise on WhatsApp. */
+    public void notifyClient(Client client, PushMessage push, WhatsAppTemplate template, Map<String, String> params) {
+        if (!pushToClient(client, push, template.getType())) {
             sendWhatsApp(client, template, params);
-        } catch (Exception e) {
-            log.warn("WhatsApp {} failed for client={}: {}", template, client.getId(), e.getMessage());
         }
+    }
+
+    /** {@link #notifyClient} for when it must neither slow down nor fail what the coach is doing. */
+    @Async
+    public void notifyClientInBackground(Client client, PushMessage push, WhatsAppTemplate template,
+                                         Map<String, String> params) {
+        try {
+            notifyClient(client, push, template, params);
+        } catch (Exception e) {
+            log.warn("Notification {} failed for client={}: {}", template, client.getId(), e.getMessage());
+        }
+    }
+
+    /** @return false if the client has no working device with push on. Nothing was sent then. */
+    public boolean pushToClient(Client client, PushMessage message, NotificationLog.Type type) {
+        return logPush(pushService.send(client.getCoachId(), client.getId(), message), client, message, type);
+    }
+
+    /** Push to a coach about one of their clients. The log entry is kept under that client. */
+    public boolean pushToCoach(Client about, PushMessage message, NotificationLog.Type type) {
+        return logPush(pushService.send(about.getCoachId(), null, message), about, message, type);
+    }
+
+    private boolean logPush(boolean sent, Client client, PushMessage message, NotificationLog.Type type) {
+        if (sent) {
+            notificationLogRepository.save(NotificationLog.builder()
+                    .coachId(client.getCoachId())
+                    .clientId(client.getId())
+                    .channel(NotificationLog.Channel.PUSH)
+                    .type(type)
+                    .status(NotificationLog.Status.SENT)
+                    .messageBody(message.title())
+                    .sentAt(Instant.now())
+                    .build());
+        }
+        return sent;
     }
 }

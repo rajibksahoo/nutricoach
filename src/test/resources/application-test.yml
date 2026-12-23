@@ -45,5 +45,9 @@ app:
     access-key: local-test-key    # "local-" prefix → S3Service skips real AWS calls
     secret-key: local-test-secret
   portal-url: http://localhost:3000   # used by the client invite message
+  push:                           # throwaway key pair, used nowhere else
+    vapid-public-key: BEUCtTjFwWTBlJaauZvS3YLbHsyytrQ-Cm-kyY54pPb_kkTWI-PvNz4ROvAlUYXuW7vBgHoUv8nSwMYgRSBRsQ4
+    vapid-private-key: bAAYjoET1oGo0nPLvd_lJXsrNOObbzySC5-WzavsvBI
+    vapid-subject: mailto:test@example.com
   openai:
     api-key: local-test-key       # "local-" prefix → AiMealPlanService uses stub response

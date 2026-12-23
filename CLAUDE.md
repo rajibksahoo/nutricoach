@@ -86,7 +86,7 @@ The datasource URL (`localhost:5433`) lives in `src/test/resources/application-t
 CI override: set `TEST_DB_URL` env var to point at a CI-managed PostgreSQL instance.
 
 ## Architecture — Modular Monolith
-Single deployable JAR. 10 Spring modules, all implemented with integration tests (notifications has no controller — it's internal: service + scheduler):
+Single deployable JAR. 10 Spring modules, all implemented with integration tests:
 
 ```
 com.nutricoach
@@ -99,7 +99,7 @@ com.nutricoach
 ├── ai            — GPT-4o meal plan generation (async job pattern)
 ├── progress      — Progress logging, photos (S3), check-ins
 ├── billing       — Razorpay subscriptions, feature gating
-└── notifications — WATI WhatsApp, check-in reminder scheduler (no controller)
+└── notifications — Push (browser, Android) and WATI WhatsApp, reminder schedulers. Clients get push where it is on, WhatsApp otherwise
 ```
 
 Each module has: `controller/`, `service/`, `repository/`, `entity/`, `dto/`, `mapper/`

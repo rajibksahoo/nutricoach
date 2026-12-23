@@ -92,6 +92,12 @@ public class PortalWorkoutService {
         return describe(slots(clientId, coachId, today(), null), clientId, coachId);
     }
 
+    /** Today's dated workouts, done or not. */
+    @Transactional(readOnly = true)
+    public List<ClientScheduledWorkoutResponse> listToday(UUID clientId, UUID coachId) {
+        return describe(slots(clientId, coachId, today(), today()), clientId, coachId);
+    }
+
     /** Dated workouts from the last week the client has not done, most recent first. */
     @Transactional(readOnly = true)
     public List<ClientScheduledWorkoutResponse> listMissed(UUID clientId, UUID coachId) {

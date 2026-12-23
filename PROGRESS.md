@@ -321,17 +321,28 @@ and pricing pages. This is the active backlog; the 2026-06-11 one below it is
 mostly closed. Numbers are stable IDs, so keep them when items are reordered.
 
 **Workout experience (1 to 8): built 2026-12-23** on `feat/workout-logging` in all
-three repos, not merged yet. Still open from it: 144 of the 187 built-in exercises
+three repos, merged. Still open from it: 144 of the 187 built-in exercises
 have written instructions but no video.
 
 **Check-ins and progress (9 to 11): built 2026-12-23** on `feat/check-ins-forms-habits`
-in all three repos, on top of `feat/workout-logging`, not merged yet. Before going live they
+in all three repos, merged. Before going live they
 need the S3 bucket's CORS rule and two more WhatsApp templates (see `GO-LIVE.md`).
+
+**Notifications (13): built 2026-12-24** on `feat/push-notifications` in all three repos.
+Browser push for coaches and clients (`/api/v1/push`, `/api/v1/portal/push`, table
+`push_devices`), switched on in Profile. Clients get push where it is on and WhatsApp
+otherwise; the 7 am workout reminder and the coach's "New message" alert are push only.
+Design: `docs/designs/2026-12-23-push-notifications.md`. Still open:
+
+- Server keys, and a Firebase project before Android can receive anything (`GO-LIVE.md` §1.7).
+- Never tried on a real iPhone, in Firefox, or on Android with a real Firebase project.
+- A new client stays `ONBOARDING` until the coach edits them, and the check-in and habit
+  reminders only go to `ACTIVE` clients. The workout reminder goes to both.
 
 ### Suggested order
 
 1. ~~Workout experience: 1 to 8.~~ Done, see above.
-2. ~~Check-ins and progress: 9 to 11.~~ Done, see above. Next: chat and push, 12 and 13
+2. ~~Check-ins and progress: 9 to 11.~~ Done, see above. Then 13, also done. Next: 12
 3. Client payments: 16
 4. Coach on a phone, installable portal: 14, 15
 
@@ -357,9 +368,9 @@ need the S3 bucket's CORS rule and two more WhatsApp templates (see `GO-LIVE.md`
 **Communication and access**
 
 - [ ] **12. Photos, videos and voice notes in chat.** `messages` holds text only.
-- [ ] **13. Notifications.** Push, workout reminders, and an alert to the coach when a client writes. Android push needs a Firebase project.
+- [x] **13. Notifications.** Push, workout reminders, and an alert to the coach when a client writes. Android push needs a Firebase project.
 - [ ] **14. Coach dashboard on a phone.** The layout is fixed for desktop, and there is no coach app.
-- [ ] **15. iPhone access.** Make the portal installable (web manifest); there is no iOS app.
+- [ ] **15. iPhone access.** Mostly covered by 13: the portal and the coach app can be added to the Home Screen. Left: try it on a real iPhone. There is no iOS app.
 
 **Money**
 

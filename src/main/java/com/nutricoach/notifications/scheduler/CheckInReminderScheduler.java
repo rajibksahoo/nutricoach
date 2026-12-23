@@ -5,6 +5,7 @@ import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.notifications.entity.NotificationLog;
 import com.nutricoach.notifications.repository.NotificationLogRepository;
 import com.nutricoach.notifications.service.NotificationService;
+import com.nutricoach.notifications.service.PushMessage;
 import com.nutricoach.notifications.service.WhatsAppTemplate;
 import com.nutricoach.progress.repository.CheckInRepository;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +30,7 @@ public class CheckInReminderScheduler {
 
     /**
      * Runs daily at 08:00 AM IST (02:30 UTC).
-     * Sends a WhatsApp reminder to any ACTIVE client who has not logged a check-in
+     * Sends a reminder to any ACTIVE client who has not logged a check-in
      * in the past 7 days, provided we have not already sent them a reminder in the
      * last 24 hours.
      */
@@ -64,7 +65,7 @@ public class CheckInReminderScheduler {
                     continue;
                 }
 
-                notificationService.sendWhatsApp(client, WhatsAppTemplate.CHECK_IN_REMINDER,
+                notificationService.notifyClient(client, PushMessage.CHECK_IN, WhatsAppTemplate.CHECK_IN_REMINDER,
                         Map.of("name", client.getName()));
 
                 remindersSent++;

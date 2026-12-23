@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- One browser or phone that asked for push. client_id is null for a coach's own device. -->
+    <!-- p256dh and auth are the browser's encryption keys; Android devices have none.          -->
+    <changeSet id="044-create-push-devices" author="nutricoach">
+        <createTable tableName="push_devices">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="coach_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_push_devices_coach" references="coaches(id)"/>
+            </column>
+            <column name="client_id" type="uuid">
+                <constraints foreignKeyName="fk_push_devices_client" references="clients(id)"/>
+            </column>
+            <column name="kind" type="varchar(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="address" type="varchar(1000)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_push_devices_address"/>
+            </column>
+            <column name="p256dh" type="varchar(100)"/>
+            <column name="auth" type="varchar(50)"/>
+            <column name="deleted_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="push_devices" indexName="idx_push_devices_coach_client">
+            <column name="coach_id"/>
+            <column name="client_id"/>
+        </createIndex>
+        <sql>
+            ALTER TABLE push_devices ADD CONSTRAINT chk_push_devices_kind CHECK (kind IN ('WEB','ANDROID'));
+        </sql>
+        <rollback>
+            <dropTable tableName="push_devices"/>
+        </rollback>
+    </changeSet>
+
+    <!-- The constraint names are the ones set in changeset 011; see 029 for the caveat. -->
+    <changeSet id="044-notification-types" author="nutricoach">
+        <sql>
+            ALTER TABLE notification_logs DROP CONSTRAINT IF EXISTS chk_notif_logs_channel;
+            ALTER TABLE notification_logs ADD CONSTRAINT chk_notif_logs_channel
+                CHECK (channel IN ('SMS', 'WHATSAPP', 'PUSH'));
+            ALTER TABLE notification_logs DROP CONSTRAINT IF EXISTS chk_notif_logs_type;
+            ALTER TABLE notification_logs ADD CONSTRAINT chk_notif_logs_type
+                CHECK (type IN ('OTP', 'MEAL_PLAN_SHARE', 'CHECK_IN_REMINDER',
+                                'PROGRESS_UPDATE', 'BILLING_ALERT', 'PORTAL_INVITE',
+                                'NEW_MESSAGE', 'FORM_REQUEST', 'HABIT_REMINDER',
+                                'CLIENT_MESSAGE', 'WORKOUT_REMINDER'));
+        </sql>
+        <rollback>
+            <sql>
+                DELETE FROM notification_logs WHERE channel = 'PUSH';
+                ALTER TABLE notification_logs DROP CONSTRAINT IF EXISTS chk_notif_logs_channel;
+                ALTER TABLE notification_logs ADD CONSTRAINT chk_notif_logs_channel
+                    CHECK (channel IN ('SMS', 'WHATSAPP'));
+                ALTER TABLE notification_logs DROP CONSTRAINT IF EXISTS chk_notif_logs_type;
+                ALTER TABLE notification_logs ADD CONSTRAINT chk_notif_logs_type
+                    CHECK (type IN ('OTP', 'MEAL_PLAN_SHARE', 'CHECK_IN_REMINDER',
+                                    'PROGRESS_UPDATE', 'BILLING_ALERT', 'PORTAL_INVITE',
+                                    'NEW_MESSAGE', 'FORM_REQUEST', 'HABIT_REMINDER'));
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
