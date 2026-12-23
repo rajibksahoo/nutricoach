@@ -335,7 +335,7 @@ public class MealPlanService {
         return new MealItemResponse(item.getId(), item.getFoodItemId(), name, custom,
                 item.getQuantityGrams(), item.getQuantityUnit(), item.getServingQuantity(), item.getServingUnit(),
                 item.getCalories(), item.getProteinG(), item.getCarbsG(), item.getFatG(),
-                item.getIngredients(), food != null ? food.getRecipe() : null);
+                item.getIngredients(), item.getRecipe());
     }
 
     private BigDecimal nvl(BigDecimal v) { return v != null ? v : BigDecimal.ZERO; }

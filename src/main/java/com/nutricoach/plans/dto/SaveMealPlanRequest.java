@@ -64,7 +64,7 @@ public record SaveMealPlanRequest(
      *
      * <p>When the food is a meal, {@code servingQuantity} says how many servings and
      * {@code ingredients} what one serving holds. Leave {@code ingredients} out to use
-     * the library's version.
+     * the library's version. The same goes for {@code recipe}; send it empty for no recipe.
      */
     public record Item(
             UUID foodItemId,
@@ -90,6 +90,9 @@ public record SaveMealPlanRequest(
             @PositiveOrZero @DecimalMax(value = "5000", message = "Fat is too high") BigDecimal fatG,
 
             @Size(min = 1, max = 30, message = "A meal has 1 to 30 ingredients")
-            List<@NotNull @Valid MealIngredientRequest> ingredients
+            List<@NotNull @Valid MealIngredientRequest> ingredients,
+
+            @Size(max = 4000, message = "Recipe must be 4000 characters or fewer")
+            String recipe
     ) {}
 }

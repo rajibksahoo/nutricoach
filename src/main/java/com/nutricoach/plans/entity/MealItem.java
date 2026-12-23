@@ -50,6 +50,10 @@ public class MealItem extends BaseEntity {
     @Column
     private List<MealIngredient> ingredients;
 
+    /** The steps that go with {@link #ingredients}, one per line. Null for a plain food or when there are none. */
+    @Column
+    private String recipe;
+
     @Builder.Default
     @Column(name = "sequence_order", nullable = false)
     private int sequenceOrder = 0;

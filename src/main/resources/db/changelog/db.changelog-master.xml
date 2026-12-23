@@ -94,5 +94,6 @@
     <!-- Meals: dishes with ingredients and a recipe -->
     <include file="db/changelog/changes/037-meals.xml"/>
     <include file="db/changelog/changes/038-seed-meals.xml"/>
+    <include file="db/changelog/changes/039-meal-item-recipe.xml"/>
 
 </databaseChangeLog>

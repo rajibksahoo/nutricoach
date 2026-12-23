@@ -194,7 +194,7 @@ public class MealPlanLibraryService {
                         .mealId(newMealIds.get(i.getMealId())).foodItemId(i.getFoodItemId()).customName(i.getCustomName())
                         .quantityGrams(i.getQuantityGrams()).quantityUnit(i.getQuantityUnit())
                         .servingQuantity(i.getServingQuantity()).servingUnit(i.getServingUnit())
-                        .sequenceOrder(i.getSequenceOrder()).ingredients(i.getIngredients())
+                        .sequenceOrder(i.getSequenceOrder()).ingredients(i.getIngredients()).recipe(i.getRecipe())
                         .calories(i.getCalories()).proteinG(i.getProteinG()).carbsG(i.getCarbsG()).fatG(i.getFatG())
                         .build())
                 .toList());
@@ -238,7 +238,9 @@ public class MealPlanLibraryService {
             if (grams.compareTo(MAX_GRAMS) > 0) {
                 throw NutriCoachException.badRequest("That is too much " + food.getName() + ". Check the quantities.");
             }
+            String recipe = item.recipe() != null ? item.recipe().trim() : food.getRecipe();
             return b.foodItemId(food.getId()).ingredients(one.toDto())
+                    .recipe(StringUtils.hasText(recipe) ? recipe : null)
                     .quantityGrams(grams.setScale(2, RoundingMode.HALF_UP)).servingQuantity(servings)
                     .servingUnit(StringUtils.hasText(item.servingUnit()) ? item.servingUnit().trim() : food.getServingUnit())
                     .calories(one.total(FoodItem::getCaloriesPer100g).multiply(servings).setScale(0, RoundingMode.HALF_UP).intValue())

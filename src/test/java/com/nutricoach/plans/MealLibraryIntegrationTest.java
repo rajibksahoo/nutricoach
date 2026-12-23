@@ -177,25 +177,42 @@ class MealLibraryIntegrationTest extends AbstractIntegrationTest {
         String plan = createLibraryPlan("Plan");
         Map<String, Object> changed = new HashMap<>(item(UUID.fromString(meal), 60, 1, "bowl"));
         changed.put("ingredients", List.of(ingredient(oats, 60)));
+        changed.put("recipe", "Boil the oats.");
         save(plan, everyDay(changed)).andExpect(status().isOk());
 
         String copy = data(call(jwt, post("/api/v1/meal-plans/{id}/copy-to-library", plan)).andExpect(status().isCreated())).get("id").asText();
         String assigned = data(call(jwt, post("/api/v1/library/meal-plans/{id}/assign", plan)
                 .content(json(Map.of("clientIds", List.of(priya.getId()))))).andExpect(status().isCreated())).get(0).get("id").asText();
-        // Later library edits must not reach any of them.
-        call(jwt, put("/api/v1/library/meals/{id}", meal).content(json(meal("Porridge", ingredient(banana, 100))))).andExpect(status().isOk());
+        // Later library edits must not reach any of them, steps included.
+        Map<String, Object> edited = new HashMap<>(meal("Porridge", ingredient(banana, 100)));
+        edited.put("recipe", "Just peel it.");
+        call(jwt, put("/api/v1/library/meals/{id}", meal).content(json(edited))).andExpect(status().isOk());
 
         for (String id : List.of(plan, copy, assigned)) {
             call(jwt, get("/api/v1/meal-plans/{id}", id))
                     .andExpect(jsonPath("$.data.days[0].meals[0].items[0].ingredients.length()").value(1))
                     .andExpect(jsonPath("$.data.days[0].meals[0].items[0].ingredients[0].name").value("Oats"))
+                    .andExpect(jsonPath("$.data.days[0].meals[0].items[0].recipe").value("Boil the oats."))
                     .andExpect(jsonPath("$.data.days[0].meals[0].items[0].calories").value(233));
         }
 
         String clientJwt = jwtService.generateClientToken(priya.getPhone(), priya.getId(), priya.getCoachId());
         call(clientJwt, get("/api/v1/portal/meal-plans/{id}", assigned)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.days[0].meals[0].items[0].ingredients[0].name").value("Oats"))
-                .andExpect(jsonPath("$.data.days[0].meals[0].items[0].recipe").isNotEmpty());
+                .andExpect(jsonPath("$.data.days[0].meals[0].items[0].recipe").value("Boil the oats."));
+    }
+
+    @Test
+    void plan_canDropTheRecipe_butNotOverfillIt() throws Exception {
+        String plan = createLibraryPlan("Plan");
+        Map<String, Object> item = new HashMap<>(item(builtIn, 358, 1, "bowl"));
+        item.put("recipe", " ");
+        save(plan, everyDay(item)).andExpect(status().isOk());
+        call(jwt, get("/api/v1/meal-plans/{id}", plan))
+                .andExpect(jsonPath("$.data.days[0].meals[0].items[0].ingredients").isNotEmpty())
+                .andExpect(jsonPath("$.data.days[0].meals[0].items[0].recipe").isEmpty());
+        item.put("recipe", "x".repeat(4001));
+        save(plan, everyDay(item)).andExpect(status().isBadRequest());
     }
 
     @Test
