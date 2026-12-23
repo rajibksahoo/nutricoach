@@ -85,6 +85,7 @@ class ClientPortalIntegrationTest extends AbstractIntegrationTest {
                 .coachId(coach.getId())
                 .clientId(client.getId())
                 .name("Weight Loss Week 1")
+                .status(MealPlan.Status.ACTIVE)
                 .build());
 
         progressLog = progressLogRepository.save(ProgressLog.builder()

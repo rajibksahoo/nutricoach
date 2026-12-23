@@ -1,0 +1,541 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- Foods the meals below need. Values per 100 g from USDA FoodData Central; FDC = record number, where noted. -->
+    <changeSet id="038-seed-ingredient-foods" author="nutricoach">
+        <sql splitStatements="false" stripComments="false"><![CDATA[
+            INSERT INTO food_items (name, name_hindi, category, calories_per_100g, protein_per_100g, carbs_per_100g,
+                                    fat_per_100g, fiber_per_100g, serving_unit, serving_grams, source)
+            SELECT v.name, v.hindi::varchar, v.category, v.kcal, v.protein, v.carbs, v.fat, v.fiber, v.unit::varchar, v.grams::numeric, 'USDA'
+            FROM (VALUES
+                ('Whey Protein Powder', NULL, 'PROTEIN', 352, 78.1, 6.25, 1.56, 3.1, 'scoop', 30) /* FDC 173180 */,
+                ('Peanut Butter', NULL, 'FAT', 598, 22.2, 22.3, 51.4, 5.0, 'tbsp', 16) /* FDC 172470 */,
+                ('Brown Bread (whole wheat)', NULL, 'GRAIN', 252, 12.4, 42.7, 3.5, 6.0, 'slice', 30) /* FDC 172688 */,
+                ('Besan (Chickpea Flour)', 'Besan', 'GRAIN', 387, 22.4, 57.8, 6.69, 10.8, NULL, NULL) /* FDC 174288 */,
+                ('Moong Dal (dry)', 'Moong Dal', 'PROTEIN', 347, 23.9, 62.6, 1.15, 16.3, NULL, NULL),
+                ('Olive Oil', NULL, 'FAT', 884, 0, 0, 100, 0, 'tsp', 5) /* FDC 171413 */,
+                ('Honey', 'Shahad', 'OTHER', 304, 0.3, 82.4, 0, 0.2, 'tsp', 7) /* FDC 169640 */,
+                ('Lemon Juice', 'Nimbu Ras', 'OTHER', 22, 0.35, 6.9, 0.24, 0.3, 'tsp', 5) /* FDC 167747 */,
+                ('Garlic', 'Lehsun', 'VEGETABLE', 149, 6.36, 33.1, 0.5, 2.1, 'clove', 3) /* FDC 169230 */,
+                ('Ginger', 'Adrak', 'VEGETABLE', 80, 1.82, 17.8, 0.75, 2.0, 'tsp', 2) /* FDC 169231 */,
+                ('Coriander Leaves', 'Hara Dhania', 'VEGETABLE', 23, 2.13, 3.67, 0.52, 2.8, 'tbsp', 1) /* FDC 169997 */,
+                ('Green Chilli', 'Hari Mirch', 'VEGETABLE', 40, 2.0, 9.46, 0.2, 1.5, 'piece', 5),
+                ('Sweet Corn (boiled)', 'Makai', 'VEGETABLE', 96, 3.41, 21.0, 1.5, 2.4, 'katori', 100) /* FDC 169999 */,
+                ('Lettuce', NULL, 'VEGETABLE', 17, 1.23, 3.29, 0.3, 2.1, NULL, NULL) /* FDC 169247 */,
+                ('Green Beans (French Beans)', NULL, 'VEGETABLE', 31, 1.83, 6.97, 0.22, 2.7, NULL, NULL)
+            ) AS v(name, hindi, category, kcal, protein, carbs, fat, fiber, unit, grams);
+        ]]></sql>
+        <rollback>
+            <sql>DELETE FROM food_items WHERE coach_id IS NULL AND source = 'USDA';</sql>
+        </rollback>
+    </changeSet>
+
+    <!-- One serving each. Serving weight and macros are worked out from the ingredients at the end. -->
+    <changeSet id="038-seed-meals" author="nutricoach">
+        <sql splitStatements="false" stripComments="false"><![CDATA[
+            INSERT INTO food_items (name, serving_unit, serving_grams, recipe, category, calories_per_100g, source, is_meal)
+            SELECT v.name, v.unit, 1, v.recipe, 'OTHER', 0, 'IFCT', true
+            FROM (VALUES
+                ('Oatmeal with Banana', 'bowl', 'Bring the milk to a gentle boil.
+Stir in the oats and cook on low heat until thick and creamy, about 5 minutes.
+Slice the banana and chop the almonds.
+Pour into a bowl and top with the banana, almonds and chia seeds.'),
+                ('Masala Oats', 'bowl', 'Heat the oil and let the cumin crackle. Add the onion and green chilli and cook until soft.
+Add the tomato, carrot, peas, turmeric and salt. Cook for 3 to 4 minutes.
+Add the oats and enough water to cover well.
+Simmer, stirring now and then, until the oats are soft.'),
+                ('Overnight Oats', 'bowl', 'Mix the oats, milk, curd and chia seeds in a jar.
+Cover and keep in the fridge overnight.
+In the morning, stir well and top with the chopped apple and honey. Eat cold.'),
+                ('Peanut Butter Toast with Banana', 'plate', 'Toast the bread.
+Spread the peanut butter over it.
+Slice the banana and lay it on top.'),
+                ('Vegetable Poha', 'plate', 'Rinse the poha in a sieve and leave it to soften.
+Heat the oil, fry the peanuts until crisp and set them aside.
+Cook the onion, chilli and small potato cubes, covered, until the potato is soft. Add the peas, turmeric and salt.
+Fold in the poha and steam, covered, for 2 minutes.
+Finish with the lemon juice, coriander and peanuts.'),
+                ('Vegetable Upma', 'bowl', 'Dry roast the rava until it smells nutty, then set it aside.
+Heat the oil and cook the onion, ginger and chilli until soft. Mustard seeds and curry leaves go in here if you have them.
+Add the chopped vegetables, salt and about three times as much water as rava. Bring to a boil.
+Pour in the rava slowly while stirring so no lumps form.
+Cover and cook on low heat until the water is absorbed. Finish with the lemon juice.'),
+                ('Moong Dal Chilla', 'plate', 'Soak the moong dal for 3 to 4 hours, then drain.
+Grind it with the ginger, chilli, salt and a little water to a smooth, pourable batter.
+Stir in the chopped onion and coriander.
+Spread a ladle of batter on a hot tawa, drizzle a little oil and cook both sides until golden.
+Serve with the curd.'),
+                ('Besan Chilla', 'plate', 'Whisk the besan with turmeric, salt and water to a smooth, pourable batter.
+Stir in the finely chopped onion, tomato, chilli and coriander.
+Spread a ladle of batter on a hot tawa, drizzle a little oil and cook both sides until golden.
+Serve with the curd.'),
+                ('Paneer Paratha', 'plate', 'Knead the atta with water and a pinch of salt into a soft dough. Rest it for 15 minutes.
+Crumble the paneer and mix with the finely chopped onion, chilli, coriander and salt.
+Roll the dough into discs, fill with the paneer, seal and roll out gently.
+Cook on a hot tawa with the ghee until both sides have golden spots.
+Serve with the curd.'),
+                ('Idli Sambar', 'plate', 'Steam the idlis for 10 to 12 minutes until a toothpick comes out clean.
+Heat the sambar until it simmers.
+Grind the coconut with the chilli, salt and a little water to make chutney.
+Serve the idlis hot with the sambar and chutney.'),
+                ('Masala Dosa', 'plate', 'Boil, peel and roughly mash the potato.
+Heat the oil, soften the onion and chilli, then mix in the turmeric, salt and potato.
+Cook the dosas on a hot tawa until crisp and fill them with the potato.
+Grind the coconut with salt and a little water to make chutney.
+Serve hot with the sambar and chutney.'),
+                ('Vegetable Daliya', 'bowl', 'Dry roast the daliya until it smells nutty.
+Heat the oil in a pressure cooker, crackle the cumin and soften the onion.
+Add the tomato, chopped vegetables, turmeric and salt and stir for 2 minutes.
+Add the daliya and about four times as much water. Pressure cook for 3 whistles.
+Let the pressure drop, stir and serve hot.'),
+                ('Sprouts Chaat', 'bowl', 'Steam the sprouts for 5 minutes and let them cool.
+Chop the onion, tomato, cucumber and chilli finely.
+Toss everything with the peanuts, lemon juice, salt and chaat masala.
+Top with the coriander.'),
+                ('Masala Omelette with Toast', 'plate', 'Beat the eggs with salt, then stir in the chopped onion, tomato, chilli and coriander.
+Heat the oil in a pan and pour in the eggs.
+Cook on medium heat until set, then flip for another minute.
+Toast the bread and serve with the omelette.'),
+                ('Egg Bhurji with Roti', 'plate', 'Heat the oil and cook the onion and chilli until golden.
+Add the tomato, turmeric and salt and cook until soft.
+Pour in the beaten eggs and stir on low heat until just set.
+Top with the coriander and serve with hot rotis.'),
+                ('Boiled Egg Salad', 'bowl', 'Boil the eggs for 9 minutes, cool them in cold water and peel.
+Chop the cucumber, tomato, onion and lettuce.
+Toss the vegetables with the olive oil, lemon juice, salt and pepper.
+Halve the eggs and place them on top.'),
+                ('Egg Curry with Rice', 'plate', 'Boil the eggs for 9 minutes, then peel.
+Heat the oil and cook the onion until golden brown. Add the garlic and ginger for a minute.
+Add the tomato, turmeric, coriander powder, chilli powder and salt. Cook until the oil separates.
+Add water for the gravy, simmer for 5 minutes, then add the eggs and simmer for 5 more.
+Serve with hot rice.'),
+                ('Dal Rice', 'plate', 'Pressure cook the dal with the tomato, turmeric and salt until soft, then whisk until smooth.
+Heat the ghee, crackle the cumin and fry the sliced garlic until golden.
+Pour this over the dal and simmer for 2 minutes.
+Serve with hot rice.'),
+                ('Rajma Rice', 'plate', 'Soak the rajma overnight, then pressure cook with salt until soft.
+Heat the oil and brown the onion. Add the garlic and ginger for a minute.
+Add the tomato, coriander powder, chilli powder and garam masala. Cook until the oil separates.
+Add the rajma with some of its cooking water and simmer for 15 minutes.
+Serve with hot rice.'),
+                ('Chole Rice', 'plate', 'Soak the chickpeas overnight, then pressure cook with salt until soft.
+Heat the oil and brown the onion. Add the garlic and ginger for a minute.
+Add the tomato, coriander powder and chole masala. Cook until the oil separates.
+Add the chickpeas with some of their cooking water, mash a few and simmer for 15 minutes.
+Serve with hot rice.'),
+                ('Moong Dal Khichdi', 'bowl', 'Wash the rice and moong dal together.
+Heat half the ghee in a pressure cooker and crackle the cumin. Add the ginger and vegetables and stir for a minute.
+Add the rice, dal, turmeric, salt and plenty of water. Pressure cook for 4 whistles.
+Stir well, adding hot water if it is too thick. Finish with the rest of the ghee.'),
+                ('Curd Rice', 'bowl', 'Mash the cooked rice lightly and let it cool.
+Mix in the curd, grated carrot, chopped cucumber and salt.
+Heat the oil and fry the ginger and chilli for a minute. Mustard seeds and curry leaves go in here if you have them.
+Pour this over the rice, mix and top with the coriander.'),
+                ('Paneer Bhurji with Roti', 'plate', 'Heat the oil and cook the onion and chilli until golden.
+Add the tomato, capsicum, turmeric and salt. Cook until soft.
+Crumble in the paneer and cook for 2 to 3 minutes.
+Serve with hot rotis.'),
+                ('Palak Paneer with Roti', 'plate', 'Blanch the spinach for 2 minutes, cool it in cold water and blend until smooth.
+Heat the oil and cook the onion, garlic and ginger until golden.
+Add the tomato, garam masala and salt and cook until soft.
+Stir in the spinach and simmer for 5 minutes, then add the paneer cubes for 2 more.
+Serve with hot rotis.'),
+                ('Paneer Rice Bowl', 'bowl', 'Cut the paneer into cubes and season with salt, pepper and chilli powder.
+Heat the oil and brown the paneer on all sides. Set it aside.
+In the same pan, cook the garlic, onion and capsicum on high heat until just tender. Add the corn.
+Serve the paneer and vegetables over the rice with the lemon juice.'),
+                ('Soya Chunks Curry with Rice', 'plate', 'Boil the soya chunks in salted water for 5 minutes. Drain, rinse and squeeze out the water.
+Heat the oil and brown the onion. Add the garlic and ginger for a minute.
+Add the tomato, turmeric, coriander powder and salt. Cook until the oil separates.
+Add the soya chunks and water for the gravy and simmer for 10 minutes.
+Serve with hot rice.'),
+                ('Tofu Stir Fry with Rice', 'plate', 'Press the tofu dry and cut it into cubes.
+Heat half the oil and brown the tofu on all sides. Set it aside.
+Add the rest of the oil and cook the garlic, ginger and vegetables on high heat until just tender.
+Return the tofu with a splash of soy sauce and toss for a minute.
+Serve with hot rice.'),
+                ('Paneer Wrap', 'wrap', 'Season the paneer strips with salt, chilli powder and cumin powder.
+Heat the oil and cook the paneer, onion and capsicum on high heat until lightly charred.
+Mix the curd with salt and pepper and spread it on the rotis.
+Fill with the lettuce, paneer and vegetables, then roll up.'),
+                ('Dal with Roti and Sabzi', 'plate', 'Pressure cook the dal with turmeric and salt until soft.
+Heat half the oil, crackle the cumin and pour it over the dal.
+Heat the rest of the oil and soften the onion. Add the tomato, cauliflower, peas and salt.
+Cover and cook on low heat until the cauliflower is tender.
+Serve the dal and sabzi with hot rotis.'),
+                ('Chicken Rice Bowl', 'bowl', 'Rub the chicken with the garlic, salt, pepper and paprika or chilli powder.
+Heat half the oil and cook the chicken until browned and cooked through. Rest it, then slice.
+Cook the capsicum and carrot in the rest of the oil on high heat until just tender. Add the corn.
+Put the rice in a bowl, top with the vegetables and chicken and finish with the lemon juice.'),
+                ('Grilled Chicken Salad', 'bowl', 'Rub the chicken with salt, pepper and half the lemon juice.
+Grill or pan-cook until browned and cooked through. Rest it, then slice.
+Chop the lettuce, cucumber, tomato and onion.
+Toss the salad with the olive oil and the rest of the lemon juice and top with the chicken.'),
+                ('Chicken Curry with Roti', 'plate', 'Heat the oil and brown the onion. Add the garlic and ginger for a minute.
+Add the tomato, turmeric, coriander powder, chilli powder and salt. Cook until the oil separates.
+Add the chicken and stir on high heat for 5 minutes.
+Add water for the gravy, cover and simmer until the chicken is cooked through.
+Serve with hot rotis.'),
+                ('Chicken Wrap', 'wrap', 'Season the chicken strips with salt, chilli powder and cumin powder.
+Heat the oil and cook the chicken until browned and cooked through. Add the onion and capsicum for 2 minutes.
+Mix the curd with salt and pepper and spread it on the rotis.
+Fill with the lettuce, chicken and vegetables, then roll up.'),
+                ('Chicken Stir Fry', 'bowl', 'Slice the chicken and vegetables thinly.
+Heat half the oil on high and cook the chicken until browned and cooked through. Set it aside.
+Add the rest of the oil with the garlic and ginger, then the vegetables. Cook until just tender.
+Return the chicken with a splash of soy sauce and toss for a minute.'),
+                ('Fish Curry with Rice', 'plate', 'Rub the fish with turmeric and salt and set it aside for 10 minutes.
+Heat the oil and cook the onion, garlic, ginger and chilli until golden.
+Add the tomato, coriander powder and salt. Cook until the oil separates.
+Add water for the gravy and bring to a simmer. Add the fish and cook gently until it flakes.
+Serve with hot rice.'),
+                ('Grilled Fish with Vegetables', 'plate', 'Rub the fish with the garlic, half the lemon juice, salt and chilli powder. Rest it for 15 minutes.
+Grill or pan-cook on both sides until it flakes easily.
+Steam the vegetables until just tender, then toss with the olive oil, salt and pepper.
+Serve with the rest of the lemon juice.'),
+                ('Whey Banana Shake', 'glass', 'Put the milk, banana and peanut butter in a blender with a few ice cubes.
+Add the whey and blend until smooth.
+Drink straight away.'),
+                ('Fruit and Curd Bowl', 'bowl', 'Whisk the curd until smooth.
+Chop the apple and papaya and chop the almonds.
+Top the curd with the fruit, pomegranate and almonds, then drizzle with the honey.'),
+                ('Roasted Makhana with Nuts', 'bowl', 'Heat the ghee in a pan on low heat.
+Add the makhana, almonds and cashews and roast, stirring, until the makhana is crisp.
+Season with salt, pepper and turmeric. Cool before eating.'),
+                ('Peanut Chana Chaat', 'bowl', 'Chop the onion, tomato and chilli finely.
+Mix with the peanuts and roasted chana.
+Add the lemon juice, salt and chaat masala. Top with the coriander and eat straight away, while it is crunchy.')
+            ) AS v(name, unit, recipe);
+        ]]></sql>
+        <!-- A food name that matches nothing gives a null food_item_id, which stops the migration. -->
+        <sql splitStatements="false" stripComments="false"><![CDATA[
+            INSERT INTO food_item_ingredients (meal_id, food_item_id, quantity_grams, serving_quantity, serving_unit, sequence_order)
+            SELECT m.id, f.id, v.grams, v.qty::numeric, v.unit::varchar, v.pos
+            FROM (VALUES
+                ('Oatmeal with Banana', 0, 'Oats', 40, 1, 'katori'),
+                ('Oatmeal with Banana', 1, 'Toned Milk', 200, 1, 'glass'),
+                ('Oatmeal with Banana', 2, 'Banana', 100, 1, 'piece'),
+                ('Oatmeal with Banana', 3, 'Almonds (Badam)', 6, 5, 'piece'),
+                ('Oatmeal with Banana', 4, 'Chia Seeds', 12, 1, 'tbsp'),
+                ('Masala Oats', 0, 'Oats', 50, NULL, NULL),
+                ('Masala Oats', 1, 'Onion', 50, 0.5, 'piece'),
+                ('Masala Oats', 2, 'Tomato', 50, 0.5, 'piece'),
+                ('Masala Oats', 3, 'Carrot', 30, 0.5, 'piece'),
+                ('Masala Oats', 4, 'Green Peas (Matar)', 30, NULL, NULL),
+                ('Masala Oats', 5, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Masala Oats', 6, 'Cumin Seeds (Jeera)', 1, 0.5, 'tsp'),
+                ('Masala Oats', 7, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Masala Oats', 8, 'Green Chilli', 5, 1, 'piece'),
+                ('Overnight Oats', 0, 'Oats', 40, 1, 'katori'),
+                ('Overnight Oats', 1, 'Toned Milk', 100, NULL, NULL),
+                ('Overnight Oats', 2, 'Curd / Yogurt (full fat)', 100, NULL, NULL),
+                ('Overnight Oats', 3, 'Chia Seeds', 12, 1, 'tbsp'),
+                ('Overnight Oats', 4, 'Apple', 75, 0.5, 'piece'),
+                ('Overnight Oats', 5, 'Honey', 7, 1, 'tsp'),
+                ('Peanut Butter Toast with Banana', 0, 'Brown Bread (whole wheat)', 60, 2, 'slice'),
+                ('Peanut Butter Toast with Banana', 1, 'Peanut Butter', 24, 1.5, 'tbsp'),
+                ('Peanut Butter Toast with Banana', 2, 'Banana', 100, 1, 'piece'),
+                ('Vegetable Poha', 0, 'Poha (dry, flattened rice)', 60, NULL, NULL),
+                ('Vegetable Poha', 1, 'Onion', 50, 0.5, 'piece'),
+                ('Vegetable Poha', 2, 'Potato', 60, 0.5, 'piece'),
+                ('Vegetable Poha', 3, 'Green Peas (Matar)', 30, NULL, NULL),
+                ('Vegetable Poha', 4, 'Groundnuts / Peanuts (roasted)', 15, NULL, NULL),
+                ('Vegetable Poha', 5, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Vegetable Poha', 6, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Vegetable Poha', 7, 'Green Chilli', 5, 1, 'piece'),
+                ('Vegetable Poha', 8, 'Lemon Juice', 5, 1, 'tsp'),
+                ('Vegetable Poha', 9, 'Coriander Leaves', 2, 2, 'tbsp'),
+                ('Vegetable Upma', 0, 'Sooji / Rava (Semolina)', 60, NULL, NULL),
+                ('Vegetable Upma', 1, 'Onion', 50, 0.5, 'piece'),
+                ('Vegetable Upma', 2, 'Carrot', 30, 0.5, 'piece'),
+                ('Vegetable Upma', 3, 'Green Peas (Matar)', 30, NULL, NULL),
+                ('Vegetable Upma', 4, 'Green Beans (French Beans)', 20, NULL, NULL),
+                ('Vegetable Upma', 5, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Vegetable Upma', 6, 'Green Chilli', 5, 1, 'piece'),
+                ('Vegetable Upma', 7, 'Ginger', 2, 1, 'tsp'),
+                ('Vegetable Upma', 8, 'Lemon Juice', 5, 1, 'tsp'),
+                ('Moong Dal Chilla', 0, 'Moong Dal (dry)', 60, NULL, NULL),
+                ('Moong Dal Chilla', 1, 'Onion', 25, 0.25, 'piece'),
+                ('Moong Dal Chilla', 2, 'Green Chilli', 5, 1, 'piece'),
+                ('Moong Dal Chilla', 3, 'Ginger', 2, 1, 'tsp'),
+                ('Moong Dal Chilla', 4, 'Coriander Leaves', 2, 2, 'tbsp'),
+                ('Moong Dal Chilla', 5, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Moong Dal Chilla', 6, 'Curd / Yogurt (full fat)', 50, NULL, NULL),
+                ('Besan Chilla', 0, 'Besan (Chickpea Flour)', 60, NULL, NULL),
+                ('Besan Chilla', 1, 'Onion', 50, 0.5, 'piece'),
+                ('Besan Chilla', 2, 'Tomato', 50, 0.5, 'piece'),
+                ('Besan Chilla', 3, 'Green Chilli', 5, 1, 'piece'),
+                ('Besan Chilla', 4, 'Coriander Leaves', 2, 2, 'tbsp'),
+                ('Besan Chilla', 5, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Besan Chilla', 6, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Besan Chilla', 7, 'Curd / Yogurt (full fat)', 50, NULL, NULL),
+                ('Paneer Paratha', 0, 'Whole Wheat Flour (Atta)', 70, NULL, NULL),
+                ('Paneer Paratha', 1, 'Paneer (full fat)', 70, NULL, NULL),
+                ('Paneer Paratha', 2, 'Onion', 25, 0.25, 'piece'),
+                ('Paneer Paratha', 3, 'Green Chilli', 5, 1, 'piece'),
+                ('Paneer Paratha', 4, 'Coriander Leaves', 2, 2, 'tbsp'),
+                ('Paneer Paratha', 5, 'Ghee (clarified butter)', 7.5, 1.5, 'tsp'),
+                ('Paneer Paratha', 6, 'Curd / Yogurt (full fat)', 100, NULL, NULL),
+                ('Idli Sambar', 0, 'Idli (steamed)', 120, 3, 'idli'),
+                ('Idli Sambar', 1, 'Sambar (cooked)', 150, 1, 'katori'),
+                ('Idli Sambar', 2, 'Coconut (fresh, grated)', 20, NULL, NULL),
+                ('Idli Sambar', 3, 'Green Chilli', 5, 1, 'piece'),
+                ('Masala Dosa', 0, 'Plain Dosa (cooked)', 160, 2, 'dosa'),
+                ('Masala Dosa', 1, 'Potato', 120, 1, 'piece'),
+                ('Masala Dosa', 2, 'Onion', 50, 0.5, 'piece'),
+                ('Masala Dosa', 3, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Masala Dosa', 4, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Masala Dosa', 5, 'Green Chilli', 5, 1, 'piece'),
+                ('Masala Dosa', 6, 'Sambar (cooked)', 75, 0.5, 'katori'),
+                ('Masala Dosa', 7, 'Coconut (fresh, grated)', 20, NULL, NULL),
+                ('Vegetable Daliya', 0, 'Daliya / Broken Wheat', 60, NULL, NULL),
+                ('Vegetable Daliya', 1, 'Onion', 50, 0.5, 'piece'),
+                ('Vegetable Daliya', 2, 'Tomato', 50, 0.5, 'piece'),
+                ('Vegetable Daliya', 3, 'Carrot', 30, 0.5, 'piece'),
+                ('Vegetable Daliya', 4, 'Green Peas (Matar)', 30, NULL, NULL),
+                ('Vegetable Daliya', 5, 'Green Beans (French Beans)', 30, NULL, NULL),
+                ('Vegetable Daliya', 6, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Vegetable Daliya', 7, 'Cumin Seeds (Jeera)', 1, 0.5, 'tsp'),
+                ('Vegetable Daliya', 8, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Sprouts Chaat', 0, 'Moong Sprouts (raw)', 150, 2, 'katori'),
+                ('Sprouts Chaat', 1, 'Onion', 50, 0.5, 'piece'),
+                ('Sprouts Chaat', 2, 'Tomato', 50, 0.5, 'piece'),
+                ('Sprouts Chaat', 3, 'Cucumber', 100, 0.5, 'piece'),
+                ('Sprouts Chaat', 4, 'Groundnuts / Peanuts (roasted)', 20, NULL, NULL),
+                ('Sprouts Chaat', 5, 'Green Chilli', 5, 1, 'piece'),
+                ('Sprouts Chaat', 6, 'Lemon Juice', 10, 2, 'tsp'),
+                ('Sprouts Chaat', 7, 'Coriander Leaves', 2, 2, 'tbsp'),
+                ('Masala Omelette with Toast', 0, 'Egg (whole, raw)', 150, 3, 'egg'),
+                ('Masala Omelette with Toast', 1, 'Onion', 25, 0.25, 'piece'),
+                ('Masala Omelette with Toast', 2, 'Tomato', 25, 0.25, 'piece'),
+                ('Masala Omelette with Toast', 3, 'Green Chilli', 5, 1, 'piece'),
+                ('Masala Omelette with Toast', 4, 'Coriander Leaves', 2, 2, 'tbsp'),
+                ('Masala Omelette with Toast', 5, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Masala Omelette with Toast', 6, 'Brown Bread (whole wheat)', 60, 2, 'slice'),
+                ('Egg Bhurji with Roti', 0, 'Egg (whole, raw)', 150, 3, 'egg'),
+                ('Egg Bhurji with Roti', 1, 'Onion', 50, 0.5, 'piece'),
+                ('Egg Bhurji with Roti', 2, 'Tomato', 50, 0.5, 'piece'),
+                ('Egg Bhurji with Roti', 3, 'Green Chilli', 5, 1, 'piece'),
+                ('Egg Bhurji with Roti', 4, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Egg Bhurji with Roti', 5, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Egg Bhurji with Roti', 6, 'Coriander Leaves', 2, 2, 'tbsp'),
+                ('Egg Bhurji with Roti', 7, 'Chapati / Roti (cooked)', 80, 2, 'roti'),
+                ('Boiled Egg Salad', 0, 'Egg (whole, raw)', 150, 3, 'egg'),
+                ('Boiled Egg Salad', 1, 'Cucumber', 100, 0.5, 'piece'),
+                ('Boiled Egg Salad', 2, 'Tomato', 100, 1, 'piece'),
+                ('Boiled Egg Salad', 3, 'Onion', 25, 0.25, 'piece'),
+                ('Boiled Egg Salad', 4, 'Lettuce', 50, NULL, NULL),
+                ('Boiled Egg Salad', 5, 'Olive Oil', 5, 1, 'tsp'),
+                ('Boiled Egg Salad', 6, 'Lemon Juice', 10, 2, 'tsp'),
+                ('Egg Curry with Rice', 0, 'Egg (whole, raw)', 100, 2, 'egg'),
+                ('Egg Curry with Rice', 1, 'Onion', 100, 1, 'piece'),
+                ('Egg Curry with Rice', 2, 'Tomato', 100, 1, 'piece'),
+                ('Egg Curry with Rice', 3, 'Garlic', 6, 2, 'clove'),
+                ('Egg Curry with Rice', 4, 'Ginger', 2, 1, 'tsp'),
+                ('Egg Curry with Rice', 5, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Egg Curry with Rice', 6, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Egg Curry with Rice', 7, 'Coriander Powder (Dhania)', 2, 1, 'tsp'),
+                ('Egg Curry with Rice', 8, 'Basmati Rice (cooked)', 150, 1, 'katori'),
+                ('Dal Rice', 0, 'Toor Dal (cooked)', 150, 1, 'katori'),
+                ('Dal Rice', 1, 'Basmati Rice (cooked)', 150, 1, 'katori'),
+                ('Dal Rice', 2, 'Ghee (clarified butter)', 7.5, 1.5, 'tsp'),
+                ('Dal Rice', 3, 'Cumin Seeds (Jeera)', 1, 0.5, 'tsp'),
+                ('Dal Rice', 4, 'Garlic', 6, 2, 'clove'),
+                ('Dal Rice', 5, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Dal Rice', 6, 'Tomato', 100, 1, 'piece'),
+                ('Rajma Rice', 0, 'Rajma / Kidney Beans (cooked)', 150, 1, 'katori'),
+                ('Rajma Rice', 1, 'Basmati Rice (cooked)', 150, 1, 'katori'),
+                ('Rajma Rice', 2, 'Onion', 50, 0.5, 'piece'),
+                ('Rajma Rice', 3, 'Tomato', 100, 1, 'piece'),
+                ('Rajma Rice', 4, 'Garlic', 6, 2, 'clove'),
+                ('Rajma Rice', 5, 'Ginger', 2, 1, 'tsp'),
+                ('Rajma Rice', 6, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Rajma Rice', 7, 'Coriander Powder (Dhania)', 2, 1, 'tsp'),
+                ('Chole Rice', 0, 'Chickpeas / Kabuli Chana (cooked)', 150, 1, 'katori'),
+                ('Chole Rice', 1, 'Basmati Rice (cooked)', 150, 1, 'katori'),
+                ('Chole Rice', 2, 'Onion', 50, 0.5, 'piece'),
+                ('Chole Rice', 3, 'Tomato', 100, 1, 'piece'),
+                ('Chole Rice', 4, 'Garlic', 6, 2, 'clove'),
+                ('Chole Rice', 5, 'Ginger', 2, 1, 'tsp'),
+                ('Chole Rice', 6, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Chole Rice', 7, 'Coriander Powder (Dhania)', 2, 1, 'tsp'),
+                ('Moong Dal Khichdi', 0, 'Basmati Rice (cooked)', 150, 1, 'katori'),
+                ('Moong Dal Khichdi', 1, 'Moong Dal (cooked)', 150, 1, 'katori'),
+                ('Moong Dal Khichdi', 2, 'Carrot', 30, 0.5, 'piece'),
+                ('Moong Dal Khichdi', 3, 'Green Peas (Matar)', 30, NULL, NULL),
+                ('Moong Dal Khichdi', 4, 'Ghee (clarified butter)', 7.5, 1.5, 'tsp'),
+                ('Moong Dal Khichdi', 5, 'Cumin Seeds (Jeera)', 1, 0.5, 'tsp'),
+                ('Moong Dal Khichdi', 6, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Moong Dal Khichdi', 7, 'Ginger', 2, 1, 'tsp'),
+                ('Curd Rice', 0, 'Basmati Rice (cooked)', 150, 1, 'katori'),
+                ('Curd Rice', 1, 'Curd / Yogurt (full fat)', 150, 1, 'katori'),
+                ('Curd Rice', 2, 'Carrot', 30, 0.5, 'piece'),
+                ('Curd Rice', 3, 'Cucumber', 50, 0.25, 'piece'),
+                ('Curd Rice', 4, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Curd Rice', 5, 'Green Chilli', 5, 1, 'piece'),
+                ('Curd Rice', 6, 'Ginger', 2, 1, 'tsp'),
+                ('Curd Rice', 7, 'Coriander Leaves', 2, 2, 'tbsp'),
+                ('Paneer Bhurji with Roti', 0, 'Paneer (full fat)', 100, NULL, NULL),
+                ('Paneer Bhurji with Roti', 1, 'Onion', 50, 0.5, 'piece'),
+                ('Paneer Bhurji with Roti', 2, 'Tomato', 100, 1, 'piece'),
+                ('Paneer Bhurji with Roti', 3, 'Capsicum / Bell Pepper', 30, NULL, NULL),
+                ('Paneer Bhurji with Roti', 4, 'Green Chilli', 5, 1, 'piece'),
+                ('Paneer Bhurji with Roti', 5, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Paneer Bhurji with Roti', 6, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Paneer Bhurji with Roti', 7, 'Chapati / Roti (cooked)', 80, 2, 'roti'),
+                ('Palak Paneer with Roti', 0, 'Spinach (Palak)', 200, NULL, NULL),
+                ('Palak Paneer with Roti', 1, 'Paneer (full fat)', 100, NULL, NULL),
+                ('Palak Paneer with Roti', 2, 'Onion', 50, 0.5, 'piece'),
+                ('Palak Paneer with Roti', 3, 'Tomato', 50, 0.5, 'piece'),
+                ('Palak Paneer with Roti', 4, 'Garlic', 6, 2, 'clove'),
+                ('Palak Paneer with Roti', 5, 'Ginger', 2, 1, 'tsp'),
+                ('Palak Paneer with Roti', 6, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Palak Paneer with Roti', 7, 'Chapati / Roti (cooked)', 80, 2, 'roti'),
+                ('Paneer Rice Bowl', 0, 'Paneer (full fat)', 120, NULL, NULL),
+                ('Paneer Rice Bowl', 1, 'Basmati Rice (cooked)', 150, 1, 'katori'),
+                ('Paneer Rice Bowl', 2, 'Capsicum / Bell Pepper', 60, NULL, NULL),
+                ('Paneer Rice Bowl', 3, 'Onion', 50, 0.5, 'piece'),
+                ('Paneer Rice Bowl', 4, 'Sweet Corn (boiled)', 50, NULL, NULL),
+                ('Paneer Rice Bowl', 5, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Paneer Rice Bowl', 6, 'Garlic', 3, 1, 'clove'),
+                ('Paneer Rice Bowl', 7, 'Lemon Juice', 5, 1, 'tsp'),
+                ('Soya Chunks Curry with Rice', 0, 'Soya Chunks (dry)', 50, NULL, NULL),
+                ('Soya Chunks Curry with Rice', 1, 'Basmati Rice (cooked)', 150, 1, 'katori'),
+                ('Soya Chunks Curry with Rice', 2, 'Onion', 50, 0.5, 'piece'),
+                ('Soya Chunks Curry with Rice', 3, 'Tomato', 100, 1, 'piece'),
+                ('Soya Chunks Curry with Rice', 4, 'Garlic', 6, 2, 'clove'),
+                ('Soya Chunks Curry with Rice', 5, 'Ginger', 2, 1, 'tsp'),
+                ('Soya Chunks Curry with Rice', 6, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Soya Chunks Curry with Rice', 7, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Soya Chunks Curry with Rice', 8, 'Coriander Powder (Dhania)', 2, 1, 'tsp'),
+                ('Tofu Stir Fry with Rice', 0, 'Tofu (firm)', 180, NULL, NULL),
+                ('Tofu Stir Fry with Rice', 1, 'Basmati Rice (cooked)', 150, 1, 'katori'),
+                ('Tofu Stir Fry with Rice', 2, 'Capsicum / Bell Pepper', 60, NULL, NULL),
+                ('Tofu Stir Fry with Rice', 3, 'Carrot', 30, 0.5, 'piece'),
+                ('Tofu Stir Fry with Rice', 4, 'Green Beans (French Beans)', 50, NULL, NULL),
+                ('Tofu Stir Fry with Rice', 5, 'Garlic', 6, 2, 'clove'),
+                ('Tofu Stir Fry with Rice', 6, 'Ginger', 2, 1, 'tsp'),
+                ('Tofu Stir Fry with Rice', 7, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Paneer Wrap', 0, 'Chapati / Roti (cooked)', 80, 2, 'roti'),
+                ('Paneer Wrap', 1, 'Paneer (full fat)', 100, NULL, NULL),
+                ('Paneer Wrap', 2, 'Capsicum / Bell Pepper', 40, NULL, NULL),
+                ('Paneer Wrap', 3, 'Onion', 50, 0.5, 'piece'),
+                ('Paneer Wrap', 4, 'Lettuce', 30, NULL, NULL),
+                ('Paneer Wrap', 5, 'Curd / Yogurt (full fat)', 50, NULL, NULL),
+                ('Paneer Wrap', 6, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Dal with Roti and Sabzi', 0, 'Toor Dal (cooked)', 150, 1, 'katori'),
+                ('Dal with Roti and Sabzi', 1, 'Chapati / Roti (cooked)', 80, 2, 'roti'),
+                ('Dal with Roti and Sabzi', 2, 'Cauliflower (Gobi)', 100, NULL, NULL),
+                ('Dal with Roti and Sabzi', 3, 'Green Peas (Matar)', 50, NULL, NULL),
+                ('Dal with Roti and Sabzi', 4, 'Onion', 50, 0.5, 'piece'),
+                ('Dal with Roti and Sabzi', 5, 'Tomato', 50, 0.5, 'piece'),
+                ('Dal with Roti and Sabzi', 6, 'Mustard Oil', 10, 2, 'tsp'),
+                ('Dal with Roti and Sabzi', 7, 'Cumin Seeds (Jeera)', 1, 0.5, 'tsp'),
+                ('Dal with Roti and Sabzi', 8, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Chicken Rice Bowl', 0, 'Chicken Breast (cooked)', 150, NULL, NULL),
+                ('Chicken Rice Bowl', 1, 'Basmati Rice (cooked)', 150, 1, 'katori'),
+                ('Chicken Rice Bowl', 2, 'Capsicum / Bell Pepper', 60, NULL, NULL),
+                ('Chicken Rice Bowl', 3, 'Carrot', 30, 0.5, 'piece'),
+                ('Chicken Rice Bowl', 4, 'Sweet Corn (boiled)', 50, NULL, NULL),
+                ('Chicken Rice Bowl', 5, 'Garlic', 6, 2, 'clove'),
+                ('Chicken Rice Bowl', 6, 'Olive Oil', 7.5, 1.5, 'tsp'),
+                ('Chicken Rice Bowl', 7, 'Lemon Juice', 5, 1, 'tsp'),
+                ('Grilled Chicken Salad', 0, 'Chicken Breast (cooked)', 150, NULL, NULL),
+                ('Grilled Chicken Salad', 1, 'Lettuce', 80, NULL, NULL),
+                ('Grilled Chicken Salad', 2, 'Cucumber', 100, 0.5, 'piece'),
+                ('Grilled Chicken Salad', 3, 'Tomato', 100, 1, 'piece'),
+                ('Grilled Chicken Salad', 4, 'Onion', 25, 0.25, 'piece'),
+                ('Grilled Chicken Salad', 5, 'Olive Oil', 7.5, 1.5, 'tsp'),
+                ('Grilled Chicken Salad', 6, 'Lemon Juice', 10, 2, 'tsp'),
+                ('Chicken Curry with Roti', 0, 'Chicken Thigh (cooked)', 150, NULL, NULL),
+                ('Chicken Curry with Roti', 1, 'Onion', 50, 0.5, 'piece'),
+                ('Chicken Curry with Roti', 2, 'Tomato', 100, 1, 'piece'),
+                ('Chicken Curry with Roti', 3, 'Garlic', 9, 3, 'clove'),
+                ('Chicken Curry with Roti', 4, 'Ginger', 4, 2, 'tsp'),
+                ('Chicken Curry with Roti', 5, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Chicken Curry with Roti', 6, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Chicken Curry with Roti', 7, 'Coriander Powder (Dhania)', 2, 1, 'tsp'),
+                ('Chicken Curry with Roti', 8, 'Chapati / Roti (cooked)', 80, 2, 'roti'),
+                ('Chicken Wrap', 0, 'Chapati / Roti (cooked)', 80, 2, 'roti'),
+                ('Chicken Wrap', 1, 'Chicken Breast (cooked)', 120, NULL, NULL),
+                ('Chicken Wrap', 2, 'Capsicum / Bell Pepper', 40, NULL, NULL),
+                ('Chicken Wrap', 3, 'Onion', 25, 0.25, 'piece'),
+                ('Chicken Wrap', 4, 'Lettuce', 30, NULL, NULL),
+                ('Chicken Wrap', 5, 'Curd / Yogurt (full fat)', 50, NULL, NULL),
+                ('Chicken Wrap', 6, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Chicken Stir Fry', 0, 'Chicken Breast (cooked)', 150, NULL, NULL),
+                ('Chicken Stir Fry', 1, 'Capsicum / Bell Pepper', 80, NULL, NULL),
+                ('Chicken Stir Fry', 2, 'Carrot', 60, 1, 'piece'),
+                ('Chicken Stir Fry', 3, 'Green Beans (French Beans)', 80, NULL, NULL),
+                ('Chicken Stir Fry', 4, 'Mushroom (Button)', 50, NULL, NULL),
+                ('Chicken Stir Fry', 5, 'Garlic', 6, 2, 'clove'),
+                ('Chicken Stir Fry', 6, 'Ginger', 2, 1, 'tsp'),
+                ('Chicken Stir Fry', 7, 'Mustard Oil', 7.5, 1.5, 'tsp'),
+                ('Fish Curry with Rice', 0, 'Rohu Fish (cooked)', 150, NULL, NULL),
+                ('Fish Curry with Rice', 1, 'Basmati Rice (cooked)', 150, 1, 'katori'),
+                ('Fish Curry with Rice', 2, 'Onion', 50, 0.5, 'piece'),
+                ('Fish Curry with Rice', 3, 'Tomato', 100, 1, 'piece'),
+                ('Fish Curry with Rice', 4, 'Garlic', 6, 2, 'clove'),
+                ('Fish Curry with Rice', 5, 'Ginger', 2, 1, 'tsp'),
+                ('Fish Curry with Rice', 6, 'Mustard Oil', 5, 1, 'tsp'),
+                ('Fish Curry with Rice', 7, 'Turmeric Powder (Haldi)', 1.5, 0.5, 'tsp'),
+                ('Fish Curry with Rice', 8, 'Coriander Powder (Dhania)', 2, 1, 'tsp'),
+                ('Fish Curry with Rice', 9, 'Green Chilli', 5, 1, 'piece'),
+                ('Grilled Fish with Vegetables', 0, 'Pomfret Fish (cooked)', 180, NULL, NULL),
+                ('Grilled Fish with Vegetables', 1, 'Green Beans (French Beans)', 100, NULL, NULL),
+                ('Grilled Fish with Vegetables', 2, 'Carrot', 60, 1, 'piece'),
+                ('Grilled Fish with Vegetables', 3, 'Cauliflower (Gobi)', 80, NULL, NULL),
+                ('Grilled Fish with Vegetables', 4, 'Olive Oil', 7.5, 1.5, 'tsp'),
+                ('Grilled Fish with Vegetables', 5, 'Garlic', 6, 2, 'clove'),
+                ('Grilled Fish with Vegetables', 6, 'Lemon Juice', 10, 2, 'tsp'),
+                ('Whey Banana Shake', 0, 'Whey Protein Powder', 30, 1, 'scoop'),
+                ('Whey Banana Shake', 1, 'Toned Milk', 200, 1, 'glass'),
+                ('Whey Banana Shake', 2, 'Banana', 100, 1, 'piece'),
+                ('Whey Banana Shake', 3, 'Peanut Butter', 16, 1, 'tbsp'),
+                ('Fruit and Curd Bowl', 0, 'Curd / Yogurt (full fat)', 150, 1, 'katori'),
+                ('Fruit and Curd Bowl', 1, 'Apple', 75, 0.5, 'piece'),
+                ('Fruit and Curd Bowl', 2, 'Papaya', 75, 0.5, 'katori'),
+                ('Fruit and Curd Bowl', 3, 'Pomegranate (Anar)', 50, 0.5, 'katori'),
+                ('Fruit and Curd Bowl', 4, 'Almonds (Badam)', 6, 5, 'piece'),
+                ('Fruit and Curd Bowl', 5, 'Honey', 7, 1, 'tsp'),
+                ('Roasted Makhana with Nuts', 0, 'Makhana (Fox Nuts, roasted)', 25, NULL, NULL),
+                ('Roasted Makhana with Nuts', 1, 'Almonds (Badam)', 9.6, 8, 'piece'),
+                ('Roasted Makhana with Nuts', 2, 'Cashews (Kaju)', 9.6, 6, 'piece'),
+                ('Roasted Makhana with Nuts', 3, 'Ghee (clarified butter)', 5, 1, 'tsp'),
+                ('Peanut Chana Chaat', 0, 'Groundnuts / Peanuts (roasted)', 30, 1, 'handful'),
+                ('Peanut Chana Chaat', 1, 'Roasted Chana (whole)', 30, 1, 'handful'),
+                ('Peanut Chana Chaat', 2, 'Onion', 50, 0.5, 'piece'),
+                ('Peanut Chana Chaat', 3, 'Tomato', 50, 0.5, 'piece'),
+                ('Peanut Chana Chaat', 4, 'Green Chilli', 5, 1, 'piece'),
+                ('Peanut Chana Chaat', 5, 'Lemon Juice', 5, 1, 'tsp'),
+                ('Peanut Chana Chaat', 6, 'Coriander Leaves', 2, 2, 'tbsp')
+            ) AS v(meal, pos, food, grams, qty, unit)
+            LEFT JOIN food_items m ON m.name = v.meal AND m.coach_id IS NULL AND m.is_meal
+            LEFT JOIN food_items f ON f.name = v.food AND f.coach_id IS NULL AND NOT f.is_meal;
+        ]]></sql>
+        <sql splitStatements="false" stripComments="false"><![CDATA[
+            UPDATE food_items m SET
+                serving_grams     = t.grams,
+                calories_per_100g = round(t.kcal / t.grams, 2),
+                protein_per_100g  = round(t.protein / t.grams, 2),
+                carbs_per_100g    = round(t.carbs / t.grams, 2),
+                fat_per_100g      = round(t.fat / t.grams, 2),
+                fiber_per_100g    = round(t.fiber / t.grams, 2)
+            FROM (SELECT i.meal_id, sum(i.quantity_grams) AS grams,
+                         sum(i.quantity_grams * f.calories_per_100g) AS kcal, sum(i.quantity_grams * f.protein_per_100g) AS protein,
+                         sum(i.quantity_grams * f.carbs_per_100g) AS carbs, sum(i.quantity_grams * f.fat_per_100g) AS fat,
+                         sum(i.quantity_grams * f.fiber_per_100g) AS fiber
+                  FROM food_item_ingredients i JOIN food_items f ON f.id = i.food_item_id GROUP BY i.meal_id) t
+            WHERE m.id = t.meal_id;
+        ]]></sql>
+        <rollback>
+            <sql>DELETE FROM food_item_ingredients WHERE meal_id IN (SELECT id FROM food_items WHERE is_meal AND coach_id IS NULL);</sql>
+            <sql>DELETE FROM food_items WHERE is_meal AND coach_id IS NULL;</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

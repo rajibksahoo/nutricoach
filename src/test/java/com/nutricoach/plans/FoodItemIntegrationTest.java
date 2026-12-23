@@ -100,7 +100,7 @@ class FoodItemIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void getById_validId_returns200() throws Exception {
-        UUID id = foodItemRepository.search("rice", null, null)
+        UUID id = foodItemRepository.search(null, "rice", null, null)
                 .stream().findFirst()
                 .orElseThrow(() -> new IllegalStateException("Seed data missing"))
                 .getId();

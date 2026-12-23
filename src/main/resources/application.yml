@@ -20,6 +20,9 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        # Saving a meal plan rewrites up to 7 days of rows at once
+        jdbc.batch_size: 50
+        order_inserts: true
 
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.xml

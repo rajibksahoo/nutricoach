@@ -87,4 +87,13 @@
     <!-- Check-ins without a meal plan -->
     <include file="db/changelog/changes/034-check-in-meal-plan-optional.xml"/>
 
+    <!-- Reusable meal plans, household portions, coaches' own foods -->
+    <include file="db/changelog/changes/035-meal-plan-library.xml"/>
+    <include file="db/changelog/changes/036-food-servings-and-own-foods.xml"/>
+
+    <!-- Meals: dishes with ingredients and a recipe -->
+    <include file="db/changelog/changes/037-meals.xml"/>
+    <include file="db/changelog/changes/038-seed-meals.xml"/>
+    <include file="db/changelog/changes/039-meal-item-recipe.xml"/>
+
 </databaseChangeLog>

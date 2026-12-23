@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- A plan keeps its own steps next to its own ingredients, so the two always match. -->
+    <changeSet id="039-meal-item-recipe" author="nutricoach">
+        <addColumn tableName="meal_items">
+            <column name="recipe" type="text"/>
+        </addColumn>
+        <sql>UPDATE meal_items i SET recipe = f.recipe FROM food_items f WHERE f.id = i.food_item_id AND f.is_meal;</sql>
+        <rollback>
+            <dropColumn tableName="meal_items" columnName="recipe"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

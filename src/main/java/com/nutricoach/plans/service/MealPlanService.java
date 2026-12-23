@@ -14,10 +14,12 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -58,6 +60,13 @@ public class MealPlanService {
                 .stream().map(mealPlanMapper::toSummary).toList();
     }
 
+    /** Client portal variant: newest first, without the coach's drafts. */
+    @Transactional(readOnly = true)
+    public List<MealPlanSummaryResponse> listPlansForClient(UUID clientId, UUID coachId) {
+        return mealPlanRepository.findByClientIdAndCoachIdAndStatusNotAndDeletedAtIsNullOrderByCreatedAtDesc(
+                clientId, coachId, MealPlan.Status.DRAFT).stream().map(mealPlanMapper::toSummary).toList();
+    }
+
     @Transactional(readOnly = true)
     public MealPlanResponse getFullPlan(UUID planId, UUID coachId) {
         MealPlan plan = requirePlanOwned(planId, coachId);
@@ -69,8 +78,18 @@ public class MealPlanService {
     public MealPlanResponse getFullPlanForClient(UUID planId, UUID clientId, UUID coachId) {
         MealPlan plan = mealPlanRepository
                 .findByIdAndClientIdAndCoachIdAndDeletedAtIsNull(planId, clientId, coachId)
+                .filter(p -> p.getStatus() != MealPlan.Status.DRAFT)
                 .orElseThrow(() -> NutriCoachException.notFound("Meal plan not found"));
-        return buildFullResponse(plan);
+        return withoutEmptyMeals(buildFullResponse(plan));
+    }
+
+    /** The planner starts each day with empty meal slots; a client only wants the ones with food. */
+    private MealPlanResponse withoutEmptyMeals(MealPlanResponse p) {
+        List<MealPlanDayResponse> days = p.days().stream().map(d -> new MealPlanDayResponse(d.id(), d.dayNumber(),
+                d.totalCalories(), d.totalProteinG(), d.totalCarbsG(), d.totalFatG(),
+                d.meals().stream().filter(m -> !m.items().isEmpty()).toList())).toList();
+        return new MealPlanResponse(p.id(), p.clientId(), p.name(), p.description(), p.startDate(), p.endDate(),
+                p.status(), p.aiGenerated(), p.totalCaloriesTarget(), p.createdAt(), p.updatedAt(), days);
     }
 
     private MealPlanResponse buildFullResponse(MealPlan plan) {
@@ -99,6 +118,16 @@ public class MealPlanService {
     @Transactional
     public MealPlanSummaryResponse updateStatus(UUID planId, UUID coachId, MealPlan.Status status) {
         MealPlan plan = requirePlanOwned(planId, coachId);
+        if (status == MealPlan.Status.ACTIVE) {
+            if (plan.getClientId() == null) {
+                throw NutriCoachException.badRequest("Assign this plan to a client to make it active");
+            }
+            // A client follows one plan at a time; the portal and the app both show the active one.
+            mealPlanRepository.findByClientIdAndCoachIdAndStatusAndDeletedAtIsNull(
+                            plan.getClientId(), coachId, MealPlan.Status.ACTIVE).stream()
+                    .filter(p -> !p.getId().equals(planId))
+                    .forEach(p -> p.setStatus(MealPlan.Status.COMPLETED));
+        }
         plan.setStatus(status);
         return mealPlanMapper.toSummary(mealPlanRepository.save(plan));
     }
@@ -197,7 +226,7 @@ public class MealPlanService {
         requireDay(dayId, planId);
         requireMeal(mealId, dayId);
 
-        FoodItem food = foodItemRepository.findById(req.foodItemId())
+        FoodItem food = foodItemRepository.findAvailableById(req.foodItemId(), coachId)
                 .orElseThrow(() -> NutriCoachException.notFound("Food item not found"));
 
         BigDecimal factor = req.quantityGrams().divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
@@ -205,6 +234,7 @@ public class MealPlanService {
 
         MealItem item = MealItem.builder()
                 .mealId(mealId)
+                .sequenceOrder(mealItemRepository.findByMealId(mealId).size())
                 .foodItemId(food.getId())
                 .quantityGrams(req.quantityGrams())
                 .quantityUnit(unit)
@@ -217,7 +247,7 @@ public class MealPlanService {
         MealItem saved = mealItemRepository.save(item);
         recalculateDayTotals(dayId);
 
-        return toItemResponse(saved, food.getName());
+        return toItemResponse(saved, food);
     }
 
     @Transactional
@@ -266,13 +296,13 @@ public class MealPlanService {
                 .collect(Collectors.groupingBy(MealItem::getMealId));
         List<UUID> foodIds = allItems.stream().map(MealItem::getFoodItemId)
                 .filter(Objects::nonNull).distinct().toList();
-        Map<UUID, String> foodNames = foodItemRepository.findAllById(foodIds).stream()
-                .collect(Collectors.toMap(FoodItem::getId, FoodItem::getName));
+        Map<UUID, FoodItem> foods = foodItemRepository.findAllById(foodIds).stream()
+                .collect(Collectors.toMap(FoodItem::getId, Function.identity()));
 
         List<MealResponse> mealResponses = meals.stream().map(meal -> {
             List<MealItem> mealItems = itemsByMealId.getOrDefault(meal.getId(), List.of());
             List<MealItemResponse> itemResponses = mealItems.stream()
-                    .map(item -> toItemResponse(item, foodNames.getOrDefault(item.getFoodItemId(), "Unknown")))
+                    .map(item -> toItemResponse(item, foods.get(item.getFoodItemId())))
                     .toList();
             return toMealResponse(meal, itemResponses);
         }).toList();
@@ -283,12 +313,12 @@ public class MealPlanService {
     }
 
     private MealResponse buildMealResponseFromEntities(Meal meal, List<MealItem> items) {
-        List<UUID> foodIds = items.stream().map(MealItem::getFoodItemId).distinct().toList();
-        Map<UUID, String> foodNames = foodIds.isEmpty() ? Map.of() :
+        List<UUID> foodIds = items.stream().map(MealItem::getFoodItemId).filter(Objects::nonNull).distinct().toList();
+        Map<UUID, FoodItem> foods = foodIds.isEmpty() ? new HashMap<>() :
                 foodItemRepository.findAllById(foodIds).stream()
-                        .collect(Collectors.toMap(FoodItem::getId, FoodItem::getName));
+                        .collect(Collectors.toMap(FoodItem::getId, Function.identity()));
         List<MealItemResponse> itemResponses = items.stream()
-                .map(i -> toItemResponse(i, foodNames.getOrDefault(i.getFoodItemId(), "Unknown")))
+                .map(i -> toItemResponse(i, foods.get(i.getFoodItemId())))
                 .toList();
         return toMealResponse(meal, itemResponses);
     }
@@ -298,16 +328,14 @@ public class MealPlanService {
                 meal.getTimeOfDay(), meal.getSequenceOrder(), itemResponses);
     }
 
-    /**
-     * @param curatedName the food_items name, ignored when the item names its own
-     *                    food (in which case {@code customName} is authoritative)
-     */
-    private MealItemResponse toItemResponse(MealItem item, String curatedName) {
+    /** @param food null when the item names its own food, in which case {@code customName} is authoritative */
+    private MealItemResponse toItemResponse(MealItem item, FoodItem food) {
         boolean custom = item.getFoodItemId() == null;
-        String name = custom ? item.getCustomName() : curatedName;
+        String name = custom ? item.getCustomName() : food != null ? food.getName() : "Unknown";
         return new MealItemResponse(item.getId(), item.getFoodItemId(), name, custom,
-                item.getQuantityGrams(), item.getQuantityUnit(),
-                item.getCalories(), item.getProteinG(), item.getCarbsG(), item.getFatG());
+                item.getQuantityGrams(), item.getQuantityUnit(), item.getServingQuantity(), item.getServingUnit(),
+                item.getCalories(), item.getProteinG(), item.getCarbsG(), item.getFatG(),
+                item.getIngredients(), item.getRecipe());
     }
 
     private BigDecimal nvl(BigDecimal v) { return v != null ? v : BigDecimal.ZERO; }

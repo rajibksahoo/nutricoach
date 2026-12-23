@@ -20,8 +20,13 @@ public class MealPlan extends BaseEntity {
     @Column(name = "coach_id", nullable = false)
     private UUID coachId;
 
-    @Column(name = "client_id", nullable = false)
+    /** Null for a reusable plan in the coach's library. */
+    @Column(name = "client_id")
     private UUID clientId;
+
+    /** The library plan this client's plan was copied from, if any. */
+    @Column(name = "source_plan_id")
+    private UUID sourcePlanId;
 
     @Column(nullable = false, length = 150)
     private String name;

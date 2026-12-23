@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- A meal plan with no client is a reusable plan in the coach's library.      -->
+    <!-- Assigning copies it to a client; source_plan_id remembers where it came from. -->
+    <changeSet id="035-meal-plan-library" author="nutricoach">
+        <dropNotNullConstraint tableName="meal_plans" columnName="client_id" columnDataType="uuid"/>
+        <addColumn tableName="meal_plans">
+            <column name="source_plan_id" type="uuid">
+                <constraints foreignKeyName="fk_meal_plans_source" references="meal_plans(id)"/>
+            </column>
+        </addColumn>
+        <createIndex tableName="meal_plans" indexName="idx_meal_plans_source_plan_id">
+            <column name="source_plan_id"/>
+        </createIndex>
+
+        <!-- Fails on purpose if library plans exist: deleting them must be somebody's decision. -->
+        <rollback>
+            <dropIndex tableName="meal_plans" indexName="idx_meal_plans_source_plan_id"/>
+            <dropColumn tableName="meal_plans" columnName="source_plan_id"/>
+            <addNotNullConstraint tableName="meal_plans" columnName="client_id" columnDataType="uuid"/>
+        </rollback>
+    </changeSet>
+
+    <!-- How the coach wrote the portion ("2 roti"). quantity_grams stays the source of the macros. -->
+    <changeSet id="035-meal-item-servings" author="nutricoach">
+        <addColumn tableName="meal_items">
+            <column name="serving_quantity" type="numeric(6,2)"/>
+            <column name="serving_unit" type="varchar(30)"/>
+            <!-- Foods had no order of their own, so a meal could come back shuffled. -->
+            <column name="sequence_order" type="int" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="meal_items" columnName="serving_quantity"/>
+            <dropColumn tableName="meal_items" columnName="serving_unit"/>
+            <dropColumn tableName="meal_items" columnName="sequence_order"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

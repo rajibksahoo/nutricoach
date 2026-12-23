@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- A meal ("Oatmeal with banana") is a food made of other foods, with an optional recipe. -->
+    <!-- Its serving weight and per-100 g macros are worked out from its ingredients.           -->
+    <changeSet id="037-meals" author="nutricoach">
+        <addColumn tableName="food_items">
+            <column name="is_meal" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="recipe" type="text"/>
+        </addColumn>
+
+        <sql>ALTER TABLE food_items DROP CONSTRAINT chk_food_items_source, ADD CONSTRAINT chk_food_items_source CHECK (source IN ('IFCT', 'USDA', 'CUSTOM'));</sql>
+
+        <!-- Amounts are for one serving of the meal. -->
+        <createTable tableName="food_item_ingredients">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="meal_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_food_item_ingredients_meal" references="food_items(id)"/>
+            </column>
+            <column name="food_item_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_food_item_ingredients_food" references="food_items(id)"/>
+            </column>
+            <column name="quantity_grams" type="numeric(7,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="serving_quantity" type="numeric(6,2)"/>
+            <column name="serving_unit" type="varchar(30)"/>
+            <column name="sequence_order" type="int" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="food_item_ingredients" indexName="idx_food_item_ingredients_meal_id">
+            <column name="meal_id"/>
+        </createIndex>
+        <createIndex tableName="food_item_ingredients" indexName="idx_food_item_ingredients_food_item_id">
+            <column name="food_item_id"/>
+        </createIndex>
+
+        <!-- One serving of the meal as this plan uses it, so a coach can change it for one client -->
+        <!-- and later edits in the library do not reach plans already in use.                     -->
+        <addColumn tableName="meal_items">
+            <column name="ingredients" type="jsonb"/>
+        </addColumn>
+
+        <rollback>
+            <sql>ALTER TABLE food_items DROP CONSTRAINT chk_food_items_source, ADD CONSTRAINT chk_food_items_source CHECK (source IN ('IFCT', 'CUSTOM'));</sql>
+            <dropColumn tableName="meal_items" columnName="ingredients"/>
+            <dropTable tableName="food_item_ingredients"/>
+            <!-- Fails on purpose if a plan still uses a meal. -->
+            <sql>DELETE FROM food_items WHERE is_meal;</sql>
+            <dropColumn tableName="food_items" columnName="recipe"/>
+            <dropColumn tableName="food_items" columnName="is_meal"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

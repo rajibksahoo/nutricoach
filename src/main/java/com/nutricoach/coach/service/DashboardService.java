@@ -24,7 +24,7 @@ public class DashboardService {
         long activeClients   = clientRepository.countByCoachIdAndStatusAndDeletedAtIsNull(coachId, Client.Status.ACTIVE);
         long onboarding      = clientRepository.countByCoachIdAndStatusAndDeletedAtIsNull(coachId, Client.Status.ONBOARDING);
         long inactive        = clientRepository.countByCoachIdAndStatusAndDeletedAtIsNull(coachId, Client.Status.INACTIVE);
-        long totalMealPlans  = mealPlanRepository.countByCoachIdAndDeletedAtIsNull(coachId);
+        long totalMealPlans  = mealPlanRepository.countByCoachIdAndClientIdIsNotNullAndDeletedAtIsNull(coachId);
         long needingPlan     = clientRepository.findClientsWithoutMealPlan(coachId).size();
 
         List<DashboardResponse.RecentClient> recentClients = clientRepository
