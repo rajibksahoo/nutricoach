@@ -74,6 +74,10 @@ public class Client extends BaseEntity {
     @Column(nullable = false, length = 20)
     private Status status = Status.ONBOARDING;
 
+    /** The check-in form picked for this client. Null uses the coach's usual one. */
+    @Column(name = "check_in_form_id")
+    private UUID checkInFormId;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 

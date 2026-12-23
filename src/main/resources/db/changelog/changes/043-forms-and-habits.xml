@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- A coach's own forms. QUESTIONNAIRE is sent to a client and filled in once;     -->
+    <!-- CHECK_IN adds its questions to the check-in. automatic means "every new client" -->
+    <!-- for the first and "everyone without their own" for the second.                 -->
+    <changeSet id="043-create-forms" author="nutricoach">
+        <createTable tableName="forms">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="coach_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_forms_coach" references="coaches(id)"/>
+            </column>
+            <column name="name" type="varchar(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="varchar(1000)"/>
+            <column name="type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="questions" type="jsonb">
+                <constraints nullable="false"/>
+            </column>
+            <column name="automatic" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="forms" indexName="idx_forms_coach_id">
+            <column name="coach_id"/>
+        </createIndex>
+        <sql>
+            ALTER TABLE forms ADD CONSTRAINT chk_forms_type CHECK (type IN ('QUESTIONNAIRE','CHECK_IN'));
+            CREATE UNIQUE INDEX uq_forms_automatic_check_in ON forms (coach_id)
+                WHERE type = 'CHECK_IN' AND automatic AND deleted_at IS NULL;
+        </sql>
+        <rollback>
+            <dropTable tableName="forms"/>
+        </rollback>
+    </changeSet>
+
+    <!-- A questionnaire sent to one client. The questions are copied, so editing the form -->
+    <!-- later never changes what a client was asked. answers stays null until submitted.   -->
+    <changeSet id="043-create-client-forms" author="nutricoach">
+        <createTable tableName="client_forms">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="coach_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_client_forms_coach" references="coaches(id)"/>
+            </column>
+            <column name="client_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_client_forms_client" references="clients(id)"/>
+            </column>
+            <column name="form_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_client_forms_form" references="forms(id)"/>
+            </column>
+            <column name="name" type="varchar(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="varchar(1000)"/>
+            <column name="questions" type="jsonb">
+                <constraints nullable="false"/>
+            </column>
+            <column name="answers" type="jsonb"/>
+            <column name="submitted_at" type="timestamptz"/>
+            <column name="deleted_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="client_forms" indexName="idx_client_forms_client_id">
+            <column name="client_id"/>
+        </createIndex>
+        <createIndex tableName="client_forms" indexName="idx_client_forms_coach_submitted">
+            <column name="coach_id"/>
+            <column name="submitted_at"/>
+        </createIndex>
+        <sql>
+            CREATE UNIQUE INDEX uq_client_forms_waiting ON client_forms (client_id, form_id)
+                WHERE submitted_at IS NULL AND deleted_at IS NULL;
+        </sql>
+        <rollback>
+            <dropTable tableName="client_forms"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="043-check-in-questions" author="nutricoach">
+        <addColumn tableName="check_ins">
+            <column name="answers" type="jsonb"/>
+        </addColumn>
+        <addColumn tableName="clients">
+            <column name="check_in_form_id" type="uuid">
+                <constraints foreignKeyName="fk_clients_check_in_form" references="forms(id)"/>
+            </column>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="clients" columnName="check_in_form_id"/>
+            <dropColumn tableName="check_ins" columnName="answers"/>
+        </rollback>
+    </changeSet>
+
+    <!-- HABIT repeats every day, TASK is done once. Without a client it is a library -->
+    <!-- template, which is copied when assigned.                                     -->
+    <changeSet id="043-create-client-tasks" author="nutricoach">
+        <createTable tableName="client_tasks">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="coach_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_client_tasks_coach" references="coaches(id)"/>
+            </column>
+            <column name="client_id" type="uuid">
+                <constraints foreignKeyName="fk_client_tasks_client" references="clients(id)"/>
+            </column>
+            <column name="kind" type="varchar(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="details" type="varchar(500)"/>
+            <column name="target_value" type="numeric(9,2)"/>
+            <column name="unit" type="varchar(20)"/>
+            <column name="due_date" type="date"/>
+            <column name="remind" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="client_tasks" indexName="idx_client_tasks_coach_client">
+            <column name="coach_id"/>
+            <column name="client_id"/>
+        </createIndex>
+        <sql>
+            ALTER TABLE client_tasks ADD CONSTRAINT chk_client_tasks_kind CHECK (kind IN ('HABIT','TASK'));
+        </sql>
+        <rollback>
+            <dropTable tableName="client_tasks"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="043-create-client-task-logs" author="nutricoach">
+        <createTable tableName="client_task_logs">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="coach_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_client_task_logs_coach" references="coaches(id)"/>
+            </column>
+            <column name="client_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_client_task_logs_client" references="clients(id)"/>
+            </column>
+            <column name="task_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_client_task_logs_task" references="client_tasks(id)"/>
+            </column>
+            <column name="log_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="value" type="numeric(9,2)"/>
+            <column name="done" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="client_task_logs" columnNames="task_id, log_date"
+                             constraintName="uq_client_task_logs_task_date"/>
+        <rollback>
+            <dropTable tableName="client_task_logs"/>
+        </rollback>
+    </changeSet>
+
+    <!-- The constraint is chk_notif_logs_type from changeset 011; see 031 for the caveat. -->
+    <changeSet id="043-notification-types" author="nutricoach">
+        <sql>
+            ALTER TABLE notification_logs DROP CONSTRAINT IF EXISTS chk_notif_logs_type;
+            ALTER TABLE notification_logs ADD CONSTRAINT chk_notif_logs_type
+                CHECK (type IN ('OTP', 'MEAL_PLAN_SHARE', 'CHECK_IN_REMINDER',
+                                'PROGRESS_UPDATE', 'BILLING_ALERT', 'PORTAL_INVITE',
+                                'NEW_MESSAGE', 'FORM_REQUEST', 'HABIT_REMINDER'));
+        </sql>
+        <rollback>
+            <sql>
+                DELETE FROM notification_logs WHERE type IN ('FORM_REQUEST', 'HABIT_REMINDER');
+                ALTER TABLE notification_logs DROP CONSTRAINT IF EXISTS chk_notif_logs_type;
+                ALTER TABLE notification_logs ADD CONSTRAINT chk_notif_logs_type
+                    CHECK (type IN ('OTP', 'MEAL_PLAN_SHARE', 'CHECK_IN_REMINDER',
+                                    'PROGRESS_UPDATE', 'BILLING_ALERT', 'PORTAL_INVITE',
+                                    'NEW_MESSAGE'));
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

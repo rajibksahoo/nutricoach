@@ -101,4 +101,7 @@
     <include file="db/changelog/changes/041-workout-logging.xml"/>
     <include file="db/changelog/changes/042-built-in-exercises.xml"/>
 
+    <!-- Custom forms, check-in questions, habits and tasks -->
+    <include file="db/changelog/changes/043-forms-and-habits.xml"/>
+
 </databaseChangeLog>

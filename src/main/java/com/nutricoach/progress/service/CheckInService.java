@@ -2,6 +2,10 @@ package com.nutricoach.progress.service;
 
 import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
+import com.nutricoach.forms.entity.FormAnswer;
+import com.nutricoach.forms.entity.FormQuestion;
+import com.nutricoach.forms.service.ClientFormService;
+import com.nutricoach.forms.service.FormAnswers;
 import com.nutricoach.plans.repository.MealPlanRepository;
 import com.nutricoach.progress.dto.CheckInResponse;
 import com.nutricoach.progress.dto.CreateCheckInRequest;
@@ -25,9 +29,24 @@ public class CheckInService {
     private final ClientRepository clientRepository;
     private final MealPlanRepository mealPlanRepository;
     private final ProgressMapper progressMapper;
+    private final ClientFormService clientFormService;
 
+    /** A check-in recorded by the coach, which skips the questions meant for the client. */
     @Transactional
     public CheckInResponse create(UUID clientId, UUID coachId, CreateCheckInRequest req) {
+        return save(clientId, coachId, req, req.coachNotes(), null);
+    }
+
+    /** A check-in from the client, who answers the coach's questions but may not write coach notes. */
+    @Transactional
+    public CheckInResponse submit(UUID clientId, UUID coachId, CreateCheckInRequest req) {
+        List<FormQuestion> questions = clientFormService.checkInQuestions(clientId, coachId).questions();
+        return save(clientId, coachId, req, null,
+                questions.isEmpty() ? null : FormAnswers.check(questions, req.answers()));
+    }
+
+    private CheckInResponse save(UUID clientId, UUID coachId, CreateCheckInRequest req,
+                                 String coachNotes, List<FormAnswer> answers) {
         requireClientOwned(clientId, coachId);
 
         if (req.mealPlanId() != null) {
@@ -46,7 +65,8 @@ public class CheckInService {
                 .checkInDate(req.checkInDate())
                 .adherencePercent(req.adherencePercent())
                 .clientNotes(req.clientNotes())
-                .coachNotes(req.coachNotes())
+                .coachNotes(coachNotes)
+                .answers(answers)
                 .build();
 
         return progressMapper.toResponse(checkInRepository.save(checkIn));

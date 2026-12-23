@@ -149,7 +149,7 @@ class MealPlanLibraryIntegrationTest extends AbstractIntegrationTest {
         String saved = data(call(jwt, post("/api/v1/meal-plans/{id}/copy-to-library", clientPlan))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.name").value("Saved plan"))
-                .andExpect(jsonPath("$.data.clientId").value(nullValue()))).get("id").asText();
+                .andExpect(jsonPath("$.data.clientId").doesNotExist())).get("id").asText();
         call(jwt, get("/api/v1/meal-plans/{id}", saved)).andExpect(jsonPath("$.data.days[0].totalCalories").value(155));
     }
 

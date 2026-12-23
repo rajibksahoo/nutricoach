@@ -1,10 +1,14 @@
 package com.nutricoach.progress.entity;
 
 import com.nutricoach.common.entity.BaseEntity;
+import com.nutricoach.forms.entity.FormAnswer;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -40,4 +44,8 @@ public class CheckIn extends BaseEntity {
 
     @Column(name = "coach_notes", columnDefinition = "text")
     private String coachNotes;
+
+    /** Answers to the coach's own check-in questions. Null when there were none. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<FormAnswer> answers;
 }

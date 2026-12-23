@@ -31,7 +31,13 @@ public enum WhatsAppTemplate {
 
     /** No message content: it would put health details in a preview on a possibly shared phone. */
     NEW_MESSAGE("nutricoach_new_message", NotificationLog.Type.NEW_MESSAGE,
-            "Hi {{name}}! You have a new message from your coach on NutriCoach. Open {{link}} to read and reply.");
+            "Hi {{name}}! You have a new message from your coach on NutriCoach. Open {{link}} to read and reply."),
+
+    FORM_REQUEST("nutricoach_form_request", NotificationLog.Type.FORM_REQUEST,
+            "Hi {{name}}! Your coach has sent you a form to fill in on NutriCoach. Open {{link}} to answer it."),
+
+    HABIT_REMINDER("nutricoach_habit_reminder", NotificationLog.Type.HABIT_REMINDER,
+            "Hi {{name}}! You still have something to tick off on NutriCoach today. Open {{link}} to log it.");
 
     private final String templateName;
     private final NotificationLog.Type type;

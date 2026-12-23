@@ -5,13 +5,12 @@ import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.notifications.entity.NotificationLog;
 import com.nutricoach.notifications.repository.NotificationLogRepository;
 import com.nutricoach.notifications.service.NotificationService;
+import com.nutricoach.notifications.service.PortalLinks;
 import com.nutricoach.notifications.service.WhatsAppTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.util.Map;
@@ -40,8 +39,7 @@ public class ClientMessageNotifier {
     private final NotificationService notificationService;
     private final NotificationLogRepository notificationLogRepository;
 
-    @Value("${app.portal-url:}")
-    private String portalUrl;
+    private final PortalLinks portalLinks;
 
     /**
      * Notifies the client, unless doing so would be noise.
@@ -70,7 +68,7 @@ public class ClientMessageNotifier {
             }
 
             notificationService.sendWhatsApp(client, WhatsAppTemplate.NEW_MESSAGE,
-                    Map.of("name", client.getName(), "link", chatLink()));
+                    Map.of("name", client.getName(), "link", portalLinks.to("/portal/chat")));
 
         } catch (Exception e) {
             // Deliberately swallowed. The coach's message is sent either way, and
@@ -94,11 +92,5 @@ public class ClientMessageNotifier {
         return !notificationLogRepository.wasSentSince(
                 coachId, clientId, NotificationLog.Type.NEW_MESSAGE,
                 Instant.now().minusSeconds(QUIET_PERIOD_SECONDS));
-    }
-
-    private String chatLink() {
-        return StringUtils.hasText(portalUrl)
-                ? portalUrl.replaceAll("/+$", "") + "/portal/chat"
-                : "the app";
     }
 }

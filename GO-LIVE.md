@@ -86,7 +86,7 @@ refuses to run without `-PnutricoachApiUrl=https://your-api-host/`.
 ### 1.6 WhatsApp templates must be approved
 
 WhatsApp only lets a business start a conversation with a pre-approved template.
-Create these four in WATI (category **Utility**, language **English**) and wait for
+Create these six in WATI (category **Utility**, language **English**) and wait for
 approval. The names and `{{variables}}` must match exactly; the source of truth is
 `WhatsAppTemplate.java`. Until a template is approved, its messages fail and are
 logged as `FAILED`.
@@ -97,6 +97,8 @@ logged as `FAILED`.
 | `nutricoach_meal_plan_share` | Hi {{name}}! Your coach has shared a new meal plan with you: {{plan}}. Sign in to NutriCoach to see it. |
 | `nutricoach_check_in_reminder` | Hi {{name}}! Your weekly check-in is due. Log it on NutriCoach so your coach can track your progress. |
 | `nutricoach_new_message` | Hi {{name}}! You have a new message from your coach on NutriCoach. Open {{link}} to read and reply. |
+| `nutricoach_form_request` | Hi {{name}}! Your coach has sent you a form to fill in on NutriCoach. Open {{link}} to answer it. |
+| `nutricoach_habit_reminder` | Hi {{name}}! You still have something to tick off on NutriCoach today. Open {{link}} to log it. |
 
 WhatsApp also requires that people have agreed to be messaged, so coaches should
 have each client's OK before adding their number.
@@ -183,8 +185,8 @@ Razorpay **secret** or the webhook secret here.
   a real event, so treat the first deploy as the test: throw one error and
   confirm it lands.
 - **S3 bucket** in `ap-south-1` (Mumbai) for DPDP data residency. CORS must allow
-  browser `PUT` (program cover uploads) and `GET` (progress photos) from the
-  frontend origin.
+  browser `PUT` (program covers, progress photos) and `GET` (progress photos) from
+  the frontend origin.
 - **Database** is Supabase Postgres. Liquibase runs on boot; changesets `013`,
   `020` and `023` are demo data marked `context="local"`. Until 2026-12-22 no
   context was configured, so they **would have run in production**; now

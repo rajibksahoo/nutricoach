@@ -6,6 +6,7 @@ import com.nutricoach.notifications.entity.NotificationLog;
 import com.nutricoach.notifications.repository.NotificationLogRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -52,6 +53,16 @@ public class NotificationService {
             entry.setStatus(NotificationLog.Status.FAILED);
             notificationLogRepository.save(entry);
             throw e;
+        }
+    }
+
+    /** For messages that must neither slow down nor fail what the coach is doing. */
+    @Async
+    public void sendWhatsAppInBackground(Client client, WhatsAppTemplate template, Map<String, String> params) {
+        try {
+            sendWhatsApp(client, template, params);
+        } catch (Exception e) {
+            log.warn("WhatsApp {} failed for client={}: {}", template, client.getId(), e.getMessage());
         }
     }
 }

@@ -7,6 +7,7 @@ import com.nutricoach.client.dto.UpdateClientRequest;
 import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
+import com.nutricoach.forms.service.ClientFormService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,7 @@ public class ClientService {
 
     private final ClientRepository clientRepository;
     private final SubscriptionGate subscriptionGate;
+    private final ClientFormService clientFormService;
 
     @Transactional(readOnly = true)
     public List<ClientResponse> findAll(UUID coachId, Client.Status status) {
@@ -68,7 +70,9 @@ public class ClientService {
                 .allergies(req.allergies())
                 .build();
 
-        return ClientResponse.from(clientRepository.save(client));
+        Client saved = clientRepository.save(client);
+        clientFormService.sendIntakeForms(saved);
+        return ClientResponse.from(saved);
     }
 
     @Transactional

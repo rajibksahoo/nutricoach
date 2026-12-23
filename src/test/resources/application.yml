@@ -1,5 +1,10 @@
 # Kept minimal — application-test.yml (loaded via @ActiveProfiles("test")) holds all test config.
 # Spring merges both files; application-test.yml takes precedence on conflicts.
 spring:
+  # This file hides the main application.yml, so keep these in step with it.
+  jackson:
+    default-property-inclusion: non_null
+    deserialization:
+      fail-on-null-for-primitives: false
   jpa:
     open-in-view: false

@@ -7,6 +7,9 @@ import com.nutricoach.client.dto.ClientTrainingStatsResponse.Window;
 import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
+import com.nutricoach.forms.entity.ClientForm;
+import com.nutricoach.forms.repository.ClientFormRepository;
+import com.nutricoach.forms.service.FormAnswers;
 import com.nutricoach.common.util.Measures;
 import com.nutricoach.library.entity.ClientWorkoutCompletion;
 import com.nutricoach.library.entity.Workout;
@@ -59,6 +62,7 @@ public class ClientDetailService {
     private final MessageRepository messageRepository;
     private final CheckInRepository checkInRepository;
     private final ProgressLogRepository progressLogRepository;
+    private final ClientFormRepository clientFormRepository;
 
     @Transactional(readOnly = true)
     public ClientTrainingStatsResponse getTrainingStats(UUID clientId, UUID coachId) {
@@ -124,10 +128,16 @@ public class ClientDetailService {
 
         for (CheckIn ci : checkInRepository.findTop15ByCoachIdAndClientIdAndDeletedAtIsNullOrderByCreatedAtDesc(coachId, clientId)) {
             items.add(new ClientActivityResponse("CHECK_IN", clientId,
-                    ci.getAdherencePercent() != null
+                    (ci.getAdherencePercent() != null
                             ? "Checked in — " + ci.getAdherencePercent() + "% adherence"
-                            : "Checked in",
+                            : "Checked in") + FormAnswers.alertSummary(ci.getAnswers()),
                     ci.getCreatedAt()));
+        }
+
+        for (ClientForm f : clientFormRepository
+                .findTop15ByCoachIdAndClientIdAndSubmittedAtIsNotNullAndDeletedAtIsNullOrderBySubmittedAtDesc(coachId, clientId)) {
+            items.add(new ClientActivityResponse("FORM", clientId,
+                    "Filled in " + f.getName() + FormAnswers.alertSummary(f.getAnswers()), f.getSubmittedAt()));
         }
 
         for (ProgressLog p : progressLogRepository.findTop15ByCoachIdAndClientIdOrderByCreatedAtDesc(coachId, clientId)) {
