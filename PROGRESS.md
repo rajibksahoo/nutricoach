@@ -186,9 +186,9 @@ the billing branches above.
 | Programs list Tags + Equipment columns (P3) | ✅ Done — tags input + derived equipment (be/web `feat/program-equipment-tags`) |
 | Progress-photos grid (client Overview) | ✅ Done — real thumbnails + View All (be/web `feat/client-progress-photos`); **real image rendering is unverified until prod** |
 | Program templates + planner notes + list filters (P5) | ✅ Done — coach-owned templates, not a curated catalogue (be/web `feat/program-templates`) |
-| Client-detail cards: Training, Notes, Updates, Limitations | ✅ Done — (be/web `feat/client-detail-data`); only **Package / pkgEnd** is left unwired |
+| Client-detail cards: Training, Notes, Updates, Limitations | ✅ Done — (be/web `feat/client-detail-data`); **Package / pkgEnd** became the Payments tab on 2026-12-24 |
 
-**The design-match queue is complete**, the Programs screen has shipped, **P1/P2/P4 are done**, the **Dashboard has been rebuilt as a daily action queue**, and the **revenue path (onboarding + legal pages + real Razorpay Checkout) has shipped**. Next work comes from the backlog below. The design-match queue and the unwired-slot list are now clear except for **Package / pkgEnd**, which needs a **product decision, not code** (a per-client billing model — today subscriptions are coach-tier). `Master Planner` used to sit beside it here; that button was deleted on 2026-09-22 rather than specified. The remaining engineering work is **P6, prod-only verification**, and filling in `nutricoach-web/lib/legal.ts` before taking a payment. **Before going live:** fill in the `REPLACE_ME` business details in `nutricoach-web/lib/legal.ts` and have the policy copy reviewed.
+**The design-match queue is complete**, the Programs screen has shipped, **P1/P2/P4 are done**, the **Dashboard has been rebuilt as a daily action queue**, and the **revenue path (onboarding + legal pages + real Razorpay Checkout) has shipped**. Next work comes from the backlog below. The design-match queue and the unwired-slot list are now clear (**Package / pkgEnd** became client payments, item 16, on 2026-12-24). `Master Planner` used to sit beside it here; that button was deleted on 2026-09-22 rather than specified. The remaining engineering work is **P6, prod-only verification**, and filling in `nutricoach-web/lib/legal.ts` before taking a payment. **Before going live:** fill in the `REPLACE_ME` business details in `nutricoach-web/lib/legal.ts` and have the policy copy reviewed.
 
 - Revenue path (web `feat/billing-legal-onboarding`, frontend-only — `Coach` already had `businessName`/`gstin`) — the first run and the paying path. **Onboarding:** a skippable 3-step setup at `/onboarding` (identity → practice + GSTIN validation → first client); `auth/otp` now routes on the backend's `isNewCoach`, falling back to "no name set" so an interrupted first run resumes. **Legal:** `/terms`, `/privacy`, `/refund`, `/pricing`, `/contact` under a public `(legal)` group with a shared `LegalShell`, linked from the landing footer — Razorpay merchant onboarding and the DPDP Act both require these to be public and consistent. Every business detail lives in `lib/legal.ts` as an explicit `REPLACE_ME` placeholder (`rg REPLACE_ME lib/legal.ts`); **the copy is a draft and is not legal advice.** **Billing:** real in-page Razorpay Checkout via `lib/use-razorpay.ts` (the old flow used `window.open`, which was popup-blocker-prone and gave no success signal) plus `pollUntilActive` — the webhook, not the browser, is the source of truth for activation. One `lib/plans.ts` catalogue now feeds the landing page, `/pricing` and `/billing`, mirroring `SubscriptionGate.clientLimitFor`. Also hardened dev affordances: `IS_DEV_MODE` requires `NODE_ENV !== "production"` **and** the flag, so a stray env var can't ship an "OTP is 111111" banner to real users. 43/43 e2e, tsc + build clean.
   - **Note:** the new-coach redirect broke `auth.spec.ts`, which logs in with a fresh phone and expected `/dashboard`. The spec was the stale side; it now expects `/onboarding`.
@@ -340,17 +340,22 @@ Design: `docs/designs/2026-12-23-push-notifications.md`. Still open:
   reminders only go to `ACTIVE` clients. The workout reminder goes to both.
 
 **Photos, videos and voice notes in chat (12): built 2026-12-24** on `feat/chat-attachments` in all
-three repos, on top of `feat/push-notifications` (merge that first). One file per message, uploaded
+three repos, merged the same day. One file per message, uploaded
 straight to storage. Design and limits: `docs/designs/2026-12-24-chat-attachments.md`. Checked in
 Chrome and on the Android emulator against a local S3 server that verifies signatures; never tried on
 a real iPhone, in Firefox, or with the real bucket.
+
+**Coaches collecting payment from clients (16): built 2026-12-24** on `feat/client-payments` in all
+three repos. Clients pay the coach's own UPI ID; the coach confirms by hand and repeating payments renew
+themselves. Design and limits: `docs/designs/2026-12-24-client-payments.md`. No real UPI app has been
+tried yet, and the new WhatsApp template needs approval (GO-LIVE §1.6).
 
 ### Suggested order
 
 1. ~~Workout experience: 1 to 8.~~ Done, see above.
 2. ~~Check-ins and progress: 9 to 11.~~ Done, see above. Then 13 and 12, also done.
-3. Client payments: 16 (next)
-4. Coach on a phone, installable portal: 14, 15
+3. ~~Client payments: 16.~~ Done, see above.
+4. Coach on a phone, installable portal: 14, 15 (next)
 
 ### Must have
 
@@ -380,7 +385,7 @@ a real iPhone, in Firefox, or with the real bucket.
 
 **Money**
 
-- [ ] **16. Coaches collecting payment from clients.** UPI packages, renewals and overdue reminders. Razorpay only bills the coach today. Covers the unwired Package / pkgEnd fields listed further down.
+- [x] **16. Coaches collecting payment from clients.** To the coach's own UPI ID, with packages, renewals and overdue reminders. The coach confirms each payment by hand. Covers the unwired Package / pkgEnd fields listed further down.
 
 ### Should have
 
@@ -436,7 +441,7 @@ The redesigned `/clients` screen has visual slots for several things the backend
 - ~~**Progress photos**~~ ✅ **Done** — all-photos-per-client endpoint + grid.
 - ~~**Updates feed**~~ ✅ **Done** — derived at read time, **no `activity_log` table**.
 - ~~**Training stats**~~ ✅ **Done** — the assignment story landed, so this became cheap.
-- **Package / pkgEnd** — billing-side fields. Tie into `subscriptions` once per-client packages exist (today subscriptions are coach-tier, not per-client).
+- ~~**Package / pkgEnd**~~ ✅ **Done** — client payments (item 16), in their own tables and separate from the coach's own subscription.
 
 Until each is implemented, the design's empty-state placeholders ("No notes yet", "No photos uploaded yet", "Not tracked", etc.) carry the screen.
 

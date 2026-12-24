@@ -36,6 +36,7 @@ public class CoachService {
         if (req.email() != null)                      coach.setEmail(req.email());
         if (req.businessName() != null)               coach.setBusinessName(req.businessName());
         if (req.gstin() != null)                      coach.setGstin(req.gstin());
+        if (req.upiId() != null)                      coach.setUpiId(req.upiId().isEmpty() ? null : req.upiId());
 
         return coachMapper.toResponse(coachRepository.save(coach));
     }

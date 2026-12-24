@@ -29,6 +29,9 @@ import com.nutricoach.library.repository.ProgramDayRepository;
 import com.nutricoach.library.repository.WorkoutRepository;
 import com.nutricoach.messaging.entity.Message;
 import com.nutricoach.messaging.repository.MessageRepository;
+import com.nutricoach.payments.entity.ClientPayment;
+import com.nutricoach.payments.repository.ClientPaymentRepository;
+import com.nutricoach.payments.service.PaymentNotifier;
 import com.nutricoach.plans.entity.MealPlan;
 import com.nutricoach.plans.repository.MealPlanRepository;
 import com.nutricoach.progress.entity.CheckIn;
@@ -79,10 +82,11 @@ public class DashboardOverviewService {
     private static final int ACTIVITY_LIMIT = 20;
 
     private static final int PRIORITY_UNANSWERED_MESSAGE = 1;
-    private static final int PRIORITY_OVERDUE_CHECKIN    = 2;
-    private static final int PRIORITY_PLAN_EXPIRING      = 3;
-    private static final int PRIORITY_NO_MEAL_PLAN       = 4;
-    private static final int PRIORITY_NEW_CLIENT         = 5;
+    private static final int PRIORITY_PAYMENT_DUE        = 2;
+    private static final int PRIORITY_OVERDUE_CHECKIN    = 3;
+    private static final int PRIORITY_PLAN_EXPIRING      = 4;
+    private static final int PRIORITY_NO_MEAL_PLAN       = 5;
+    private static final int PRIORITY_NEW_CLIENT         = 6;
 
     private final CoachRepository coachRepository;
     private final ClientRepository clientRepository;
@@ -96,6 +100,7 @@ public class DashboardOverviewService {
     private final ProgramDayRepository programDayRepository;
     private final WorkoutRepository workoutRepository;
     private final SubscriptionGate subscriptionGate;
+    private final ClientPaymentRepository paymentRepository;
 
     @Transactional(readOnly = true)
     public DashboardOverviewResponse getOverview(UUID coachId) {
@@ -121,6 +126,26 @@ public class DashboardOverviewService {
                     "Waiting on your reply",
                     u.getUnreadCount() == 1 ? "1 unread message" : u.getUnreadCount() + " unread messages",
                     u.getLastMessageAt()));
+        }
+
+        // ── Client payments to chase or confirm ──────────────────────────────
+        // One entry per client: something to confirm first, otherwise what is due longest.
+        List<ClientPayment> openPayments = new ArrayList<>(
+                paymentRepository.findByCoachIdAndPaidOnIsNullAndDeletedAtIsNullOrderByDueOnAsc(coachId));
+        openPayments.sort(Comparator.comparing(p -> p.getReportedAt() == null));
+        Set<UUID> clientsWithPaymentDue = new HashSet<>();
+        for (ClientPayment p : openPayments) {
+            Client c = clientsById.get(p.getClientId());
+            boolean reported = p.getReportedAt() != null;
+            if (c == null || (!reported && p.getDueOn().isAfter(today)) || !clientsWithPaymentDue.add(c.getId())) continue;
+            long late = ChronoUnit.DAYS.between(p.getDueOn(), today);
+            String amount = PaymentNotifier.rupees(p.getAmountPaise());
+            queue.add(action(PRIORITY_PAYMENT_DUE, "PAYMENT_DUE", c,
+                    reported ? "Says they paid " + amount
+                            : late == 0 ? amount + " due today"
+                            : amount + " overdue by " + late + (late == 1 ? " day" : " days"),
+                    p.getName(),
+                    reported ? p.getReportedAt() : p.getDueOn().atStartOfDay(zone).toInstant()));
         }
 
         // ── Overdue check-ins ────────────────────────────────────────────────
@@ -216,7 +241,8 @@ public class DashboardOverviewService {
                 unread.size(),
                 overdueCheckIns,
                 needingPlan.size(),
-                expiring.size());
+                expiring.size(),
+                clientsWithPaymentDue.size());
 
         return new DashboardOverviewResponse(
                 counts, actionQueue, todayPanel, roster, subscription,

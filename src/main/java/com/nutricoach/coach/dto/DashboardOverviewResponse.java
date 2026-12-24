@@ -28,13 +28,15 @@ public record DashboardOverviewResponse(
             long overdueCheckIns,
             long clientsNeedingPlan,
             /** ACTIVE meal plans whose endDate falls inside the next week. */
-            long plansExpiringSoon
+            long plansExpiringSoon,
+            /** Clients with a payment due today or earlier, or who say they paid. */
+            long paymentsDue
     ) {}
 
     /**
      * One row of the prioritised action queue.
      *
-     * @param type one of UNANSWERED_MESSAGE, OVERDUE_CHECKIN, PLAN_EXPIRING,
+     * @param type one of UNANSWERED_MESSAGE, PAYMENT_DUE, OVERDUE_CHECKIN, PLAN_EXPIRING,
      *             NO_MEAL_PLAN, NEW_CLIENT
      * @param priority lower sorts first
      * @param occurredAt when the item started waiting — the queue is oldest-first within a priority
