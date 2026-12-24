@@ -304,7 +304,7 @@ public class DashboardOverviewService {
             if (c == null) continue;
             String who = m.getSenderType() == Message.SenderType.CLIENT ? "Sent" : "You replied";
             items.add(new ActivityItem("MESSAGE", c.getId(), c.getName(),
-                    who + ": " + truncate(m.getContent()), m.getCreatedAt()));
+                    who + ": " + truncate(m.preview()), m.getCreatedAt()));
         }
 
         for (CheckIn ci : checkInRepository.findTop15ByCoachIdAndDeletedAtIsNullOrderByCreatedAtDesc(coachId)) {

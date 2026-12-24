@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- One photo, video or voice note per message. content is '' when there is no caption. -->
+    <changeSet id="045-message-attachments" author="nutricoach">
+        <addColumn tableName="messages">
+            <column name="attachment_key" type="varchar(300)"/>
+            <column name="attachment_type" type="varchar(10)"/>
+            <!-- Length of a voice note. Browsers record without writing it into the file. -->
+            <column name="attachment_seconds" type="integer"/>
+        </addColumn>
+        <sql>
+            ALTER TABLE messages ADD CONSTRAINT chk_messages_attachment CHECK (
+                (attachment_key IS NULL AND attachment_type IS NULL AND attachment_seconds IS NULL)
+                OR (attachment_key IS NOT NULL AND attachment_type IN ('IMAGE', 'VIDEO', 'AUDIO')));
+        </sql>
+        <rollback>
+            <sql>ALTER TABLE messages DROP CONSTRAINT chk_messages_attachment;</sql>
+            <dropColumn tableName="messages" columnName="attachment_seconds"/>
+            <dropColumn tableName="messages" columnName="attachment_type"/>
+            <dropColumn tableName="messages" columnName="attachment_key"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

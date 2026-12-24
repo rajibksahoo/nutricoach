@@ -209,8 +209,8 @@ Razorpay **secret** or the webhook secret here.
   a real event, so treat the first deploy as the test: throw one error and
   confirm it lands.
 - **S3 bucket** in `ap-south-1` (Mumbai) for DPDP data residency. CORS must allow
-  browser `PUT` (program covers, progress photos) and `GET` (progress photos) from
-  the frontend origin.
+  browser `PUT` (program covers, progress photos, chat files) and `GET` (progress photos)
+  from the frontend origin.
 - **Database** is Supabase Postgres. Liquibase runs on boot; changesets `013`,
   `020` and `023` are demo data marked `context="local"`. Until 2026-12-22 no
   context was configured, so they **would have run in production**; now
@@ -242,6 +242,11 @@ These are not known failures. They are things nobody has ever seen work.
   accepted the message; only WATI's dashboard shows whether it was delivered.
 
 ---
+
+- **Chat files on real devices.** Photos, videos and voice notes were sent and played on
+  2026-12-24 in desktop Chrome and on the Android emulator, against a local S3 server.
+  Try each kind from a real iPhone to the coach's browser and back: iPhones record in
+  different formats, and some of their videos may not play in every desktop browser.
 
 - **Notifications on real devices.** Browser push was delivered for real in desktop
   Chrome on 2026-12-24. An iPhone, Firefox and Android with a real Firebase project

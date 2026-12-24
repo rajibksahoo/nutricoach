@@ -95,7 +95,7 @@ com.nutricoach
 ├── client        — Client management (multi-tenant), client portal
 ├── plans         — Meal plan library (plan with no client) + per-client plans, built-in and coach-owned foods, meals (a food_items row with is_meal, ingredients and a recipe), plan sharing
 ├── library       — Exercises, workouts, sections, programs, templates, assignments/scheduling
-├── messaging     — Coach ↔ client conversations (inbox)
+├── messaging     — Coach ↔ client conversations (inbox), with photos, videos and voice notes uploaded straight to S3
 ├── ai            — GPT-4o meal plan generation (async job pattern)
 ├── progress      — Progress logging, photos (S3), check-ins
 ├── billing       — Razorpay subscriptions, feature gating

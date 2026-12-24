@@ -339,11 +339,17 @@ Design: `docs/designs/2026-12-23-push-notifications.md`. Still open:
 - A new client stays `ONBOARDING` until the coach edits them, and the check-in and habit
   reminders only go to `ACTIVE` clients. The workout reminder goes to both.
 
+**Photos, videos and voice notes in chat (12): built 2026-12-24** on `feat/chat-attachments` in all
+three repos, on top of `feat/push-notifications` (merge that first). One file per message, uploaded
+straight to storage. Design and limits: `docs/designs/2026-12-24-chat-attachments.md`. Checked in
+Chrome and on the Android emulator against a local S3 server that verifies signatures; never tried on
+a real iPhone, in Firefox, or with the real bucket.
+
 ### Suggested order
 
 1. ~~Workout experience: 1 to 8.~~ Done, see above.
-2. ~~Check-ins and progress: 9 to 11.~~ Done, see above. Then 13, also done. Next: 12
-3. Client payments: 16
+2. ~~Check-ins and progress: 9 to 11.~~ Done, see above. Then 13 and 12, also done.
+3. Client payments: 16 (next)
 4. Coach on a phone, installable portal: 14, 15
 
 ### Must have
@@ -367,7 +373,7 @@ Design: `docs/designs/2026-12-23-push-notifications.md`. Still open:
 
 **Communication and access**
 
-- [ ] **12. Photos, videos and voice notes in chat.** `messages` holds text only.
+- [x] **12. Photos, videos and voice notes in chat.** Videos up to 100 MB, voice notes up to 5 minutes.
 - [x] **13. Notifications.** Push, workout reminders, and an alert to the coach when a client writes. Android push needs a Firebase project.
 - [ ] **14. Coach dashboard on a phone.** The layout is fixed for desktop, and there is no coach app.
 - [ ] **15. iPhone access.** Mostly covered by 13: the portal and the coach app can be added to the Home Screen. Left: try it on a real iPhone. There is no iOS app.

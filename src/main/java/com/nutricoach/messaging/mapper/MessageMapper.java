@@ -9,6 +9,7 @@ import org.mapstruct.Mapping;
 public interface MessageMapper {
 
     @Mapping(target = "read", expression = "java(message.getReadAt() != null)")
-    @Mapping(target = "sentAt", source = "createdAt")
-    MessageResponse toResponse(Message message);
+    @Mapping(target = "sentAt", source = "message.createdAt")
+    @Mapping(target = "attachment", source = "attachment")
+    MessageResponse toResponse(Message message, MessageResponse.Attachment attachment);
 }

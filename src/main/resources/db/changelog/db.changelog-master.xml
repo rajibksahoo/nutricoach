@@ -107,4 +107,7 @@
     <!-- Browsers and phones that get push notifications -->
     <include file="db/changelog/changes/044-push-notifications.xml"/>
 
+    <!-- Photos, videos and voice notes in chat -->
+    <include file="db/changelog/changes/045-message-attachments.xml"/>
+
 </databaseChangeLog>

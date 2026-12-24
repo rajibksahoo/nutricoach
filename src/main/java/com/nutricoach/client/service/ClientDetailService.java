@@ -123,7 +123,7 @@ public class ClientDetailService {
         for (Message m : messageRepository.findTop15ByCoachIdAndClientIdOrderByCreatedAtDesc(coachId, clientId)) {
             String who = m.getSenderType() == Message.SenderType.CLIENT ? "Sent" : "You replied";
             items.add(new ClientActivityResponse("MESSAGE", clientId,
-                    who + ": " + truncate(m.getContent()), m.getCreatedAt()));
+                    who + ": " + truncate(m.preview()), m.getCreatedAt()));
         }
 
         for (CheckIn ci : checkInRepository.findTop15ByCoachIdAndClientIdAndDeletedAtIsNullOrderByCreatedAtDesc(coachId, clientId)) {

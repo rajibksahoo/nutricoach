@@ -7,6 +7,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -137,5 +140,24 @@ class S3ServiceTest {
         String key = S3Service.programCoverKey(coachId, programId);
         
         assertTrue(key.startsWith("program-covers/" + coachId + "/" + programId));
+    }
+
+    @Test
+    void presignUpload_WithSize_SignsTheSizeAndType() {
+        when(awsProperties.getAccessKey()).thenReturn("prod-key");
+        AwsProperties.S3 s3Props = new AwsProperties.S3();
+        s3Props.setBucket("test-bucket");
+        when(awsProperties.getS3()).thenReturn(s3Props);
+
+        try (S3Presigner real = S3Presigner.builder().region(Region.AP_SOUTH_1)
+                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("key", "secret")))
+                .build()) {
+            S3Service service = new S3Service(s3Client, real, awsProperties);
+
+            assertTrue(service.presignUpload("a.mp4", "video/mp4", 123L).uploadUrl()
+                    .contains("X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost"));
+            assertTrue(service.presignUpload("a.jpg", "image/jpeg").uploadUrl()
+                    .contains("X-Amz-SignedHeaders=content-type%3Bhost"));
+        }
     }
 }

@@ -2,8 +2,10 @@ package com.nutricoach.messaging.controller;
 
 import com.nutricoach.common.response.ApiResponse;
 import com.nutricoach.common.security.SecurityUtils;
+import com.nutricoach.messaging.dto.AttachmentUploadResponse;
 import com.nutricoach.messaging.dto.MessageResponse;
 import com.nutricoach.messaging.dto.SendMessageRequest;
+import com.nutricoach.messaging.dto.StartAttachmentRequest;
 import com.nutricoach.messaging.service.MessageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -47,5 +49,14 @@ public class ClientMessagingController {
         UUID coachId  = securityUtils.getCurrentCoachIdFromToken();
         MessageResponse msg = messageService.sendMessageFromClient(clientId, coachId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Message sent", msg));
+    }
+
+    @PostMapping("/attachments")
+    @Operation(summary = "Start sending a file", description = "Returns a pre-signed URL to PUT the file to, with exactly this content type and size. Then send a message with the returned attachmentKey.")
+    public ResponseEntity<ApiResponse<AttachmentUploadResponse>> startAttachment(
+            @Valid @RequestBody StartAttachmentRequest request) {
+        AttachmentUploadResponse upload = messageService.startAttachmentFromClient(
+                securityUtils.getCurrentClientId(), securityUtils.getCurrentCoachIdFromToken(), request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Upload to the provided URL", upload));
     }
 }
