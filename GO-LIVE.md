@@ -261,10 +261,10 @@ These are not known failures. They are things nobody has ever seen work.
 
 ## 5. Unfinished UI a paying coach will see
 
-- **Live Sync** column on the Programs list is decorative by design. Build it or
-  remove it before the first paying coach.
+Nothing visible is left. The empty **Live Sync** column was removed from the Programs
+list on 2026-12-24 (web, `fix/unread-badge-and-live-sync`).
 
-Everything else unfinished is hidden from the menus by a flag in
+Everything unfinished is hidden from the menus by a flag in
 `nutricoach-web/lib/features.ts`: Recipe Books, Metric Groups, and the Food Journal
 tab on a client. Leave those flags off until the pages are real.
 
@@ -279,7 +279,6 @@ tab on a client. Leave those flags off until the pages are real.
    off (§1.3, §2)
 4. Turn CI back on (§3)
 5. Deploy, then work through §4 — the things nobody has seen work
-6. Decide what to do about §5 before inviting the first paying coach
 
 Related: `PROGRESS.md` (feature history and open backlog), and P6 in that file,
 which tracks the §4 items.

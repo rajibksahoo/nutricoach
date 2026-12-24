@@ -321,8 +321,9 @@ and pricing pages. This is the active backlog; the 2026-06-11 one below it is
 mostly closed. Numbers are stable IDs, so keep them when items are reordered.
 
 **Workout experience (1 to 8): built 2026-12-23** on `feat/workout-logging` in all
-three repos, merged. Still open from it: 144 of the 187 built-in exercises
-have written instructions but no video.
+three repos, merged. All 187 built-in exercises have a video since 2026-12-24
+(`feat/exercise-videos`). They are YouTube videos made by other people, so one can
+disappear; a coach can always use their own exercise with their own video.
 
 **Check-ins and progress (9 to 11): built 2026-12-23** on `feat/check-ins-forms-habits`
 in all three repos, merged. Before going live they
@@ -432,7 +433,7 @@ Messaging is **done**: `messaging/` module (entity/repo/service/mapper, `Message
 ### Known gaps / follow-ups from the Programs work (recommended next, in order)
 - **P1 — "Assign Program" reaches the client.** ✅ **Done** (`feat/programs-assign-to-client`) — taken via derive-live rather than materializing `client_workout_schedules`: `PortalWorkoutService` + `GET /api/v1/portal/workouts` + portal `/portal/workouts` page. If a coach-facing calendar or per-day completion tracking is later needed, revisit materialization.
 - **P2 — Assign-Program modal parity.** ✅ **Done** (`feat/assign-program-modal-parity`, web-only — the backend endpoints already existed). `AssignProgramModal` takes a `programId` prop, fetches assignees on open via new `listProgramAssignments`/`unassignProgram` in `lib/programs-api.ts`, and renders a "Currently assigned (N)" block with inline remove (optimistic + rollback, no confirm dialog, matching `AssignWorkoutModal`). The row subtitle adds `Starts {date}` — programs carry `startDate`, workouts don't. Already-assigned clients are **disabled** in the picker with an `ASSIGNED` pill, because backend `assign` is idempotent: re-selecting them would silently no-op rather than update their start date.
-- **P3 — Real data in empty columns.** ✅ **Done** — Tags are now settable and Equipment is derived; see the shipped log above. (Live Sync stays decorative.)
+- **P3 — Real data in empty columns.** ✅ **Done** — Tags are now settable and Equipment is derived; see the shipped log above. (The Live Sync column, which never did anything, was removed on 2026-12-24.)
 - **P4 — Replace hardcoded trial UI.** ✅ **Done** — see the shipped log above (`lib/use-subscription.ts` + `TrialChip`, day-count formula reconciled with the backend).
 - **P5 — Wire/scope remaining stubs.** ✅ **Done** — per-day notes, Filter/Tags and coach-owned templates shipped; see the log above. The last open item, `Master Planner`, closed 2026-09-22: it was never defined anywhere in the repo or the design bundle, so the button was **deleted** rather than specified (web #61, 0 references remain). If the feature is ever wanted it starts from a blank page, not from this stub.
 - **P6 — Prod-only verification.** Manually confirm planner drag/drop (move + Shift-copy); confirm the prod S3 bucket CORS allows browser `PUT` for cover uploads (local dev uses the `local-` dummy-URL bypass); **confirm progress photos actually render** — pre-signed `GET` URLs never resolve locally, so the photo grid has only ever been seen in its placeholder state.
