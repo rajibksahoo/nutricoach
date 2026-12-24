@@ -119,4 +119,7 @@
     <!-- A video for every built-in exercise -->
     <include file="db/changelog/changes/048-built-in-exercise-videos.xml"/>
 
+    <!-- Clients become active by themselves, and can be put in groups -->
+    <include file="db/changelog/changes/049-client-start-and-groups.xml"/>
+
 </databaseChangeLog>

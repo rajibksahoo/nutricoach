@@ -2,8 +2,11 @@ package com.nutricoach.client.controller;
 
 import com.nutricoach.client.dto.ClientResponse;
 import com.nutricoach.client.dto.CreateClientRequest;
+import com.nutricoach.client.dto.ImportClientsRequest;
+import com.nutricoach.client.dto.ImportClientsResponse;
 import com.nutricoach.client.dto.UpdateClientRequest;
 import com.nutricoach.client.entity.Client;
+import com.nutricoach.client.service.ClientImportService;
 import com.nutricoach.client.service.ClientService;
 import com.nutricoach.common.response.ApiResponse;
 import com.nutricoach.common.security.SecurityUtils;
@@ -29,6 +32,7 @@ import java.util.UUID;
 public class ClientController {
 
     private final ClientService clientService;
+    private final ClientImportService clientImportService;
     private final SecurityUtils securityUtils;
 
     @GetMapping
@@ -54,6 +58,19 @@ public class ClientController {
         UUID coachId = securityUtils.getCurrentCoachId();
         ClientResponse client = clientService.create(request, coachId);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Client created", client));
+    }
+
+    @PostMapping("/import/check")
+    @Operation(summary = "Check a list of clients", description = "Says what would happen to each row. Nothing is saved.")
+    public ResponseEntity<ApiResponse<ImportClientsResponse>> checkImport(@Valid @RequestBody ImportClientsRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(clientImportService.check(securityUtils.getCurrentCoachId(), request)));
+    }
+
+    @PostMapping("/import")
+    @Operation(summary = "Add clients from a list", description = "Rows with a problem are left out and reported. No invites are sent.")
+    public ResponseEntity<ApiResponse<ImportClientsResponse>> importClients(@Valid @RequestBody ImportClientsRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Clients imported",
+                clientImportService.run(securityUtils.getCurrentCoachId(), request)));
     }
 
     @PutMapping("/{id}")

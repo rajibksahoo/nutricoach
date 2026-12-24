@@ -85,6 +85,9 @@ public class ClientAuthService {
                 .orElseThrow(() -> NutriCoachException.notFound(
                         "No client account found for this number. Ask your coach to add you."));
 
+        client.start();
+        if (client.getFirstSignedInAt() == null) client.setFirstSignedInAt(Instant.now());
+
         UUID resolvedCoachId = client.getCoachId();
         String token = jwtService.generateClientToken(phone, client.getId(), resolvedCoachId);
         return new ClientAuthResponse(token, client.getId(), resolvedCoachId, client.getName(), client.getPhone());

@@ -78,8 +78,20 @@ public class Client extends BaseEntity {
     @Column(name = "check_in_form_id")
     private UUID checkInFormId;
 
+    /** When the client first opened the portal or the app. Null until they do. */
+    @Column(name = "first_signed_in_at")
+    private Instant firstSignedInAt;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
+
+    /**
+     * Coaching has begun: the client signed in, or was given something to do. Reminders only go
+     * to active clients, so nobody should have to change this by hand. An inactive client stays so.
+     */
+    public void start() {
+        if (status == Status.ONBOARDING) status = Status.ACTIVE;
+    }
 
     public enum Gender { MALE, FEMALE, OTHER }
     public enum Goal { WEIGHT_LOSS, WEIGHT_GAIN, MAINTENANCE, MUSCLE_GAIN }

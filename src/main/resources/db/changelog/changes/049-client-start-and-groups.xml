@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- When a client first signed in. Existing clients count as signed in, so that a welcome      -->
+    <!-- sequence a coach writes later is not sent to people who have been training for months.     -->
+    <changeSet id="049-client-first-signed-in" author="nutricoach">
+        <addColumn tableName="clients">
+            <column name="first_signed_in_at" type="timestamptz"/>
+        </addColumn>
+        <sql>UPDATE clients SET first_signed_in_at = created_at;</sql>
+        <rollback>
+            <dropColumn tableName="clients" columnName="first_signed_in_at"/>
+        </rollback>
+    </changeSet>
+
+    <!-- Clients who were already given something to do were left as ONBOARDING, so they got no reminders. -->
+    <changeSet id="049-start-clients-with-work" author="nutricoach">
+        <sql>
+            UPDATE clients c SET status = 'ACTIVE'
+            WHERE c.status = 'ONBOARDING' AND (
+                EXISTS (SELECT 1 FROM client_workout_assignments a WHERE a.client_id = c.id AND a.deleted_at IS NULL)
+                OR EXISTS (SELECT 1 FROM client_program_assignments p WHERE p.client_id = c.id AND p.deleted_at IS NULL)
+                OR EXISTS (SELECT 1 FROM client_workout_schedules s WHERE s.client_id = c.id AND s.deleted_at IS NULL)
+                OR EXISTS (SELECT 1 FROM meal_plans m WHERE m.client_id = c.id AND m.status = 'ACTIVE' AND m.deleted_at IS NULL));
+        </sql>
+        <rollback/>
+    </changeSet>
+
+    <!-- A coach's own way of sorting clients, such as "Morning batch". Clients never see it. -->
+    <changeSet id="049-create-client-groups" author="nutricoach">
+        <createTable tableName="client_groups">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="coach_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_client_groups_coach" references="coaches(id)" deleteCascade="true"/>
+            </column>
+            <column name="name" type="varchar(60)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql>
+            CREATE UNIQUE INDEX uq_client_groups_name ON client_groups (coach_id, lower(name)) WHERE deleted_at IS NULL;
+        </sql>
+        <createTable tableName="client_group_members">
+            <column name="group_id" type="uuid">
+                <constraints primaryKey="true" nullable="false" foreignKeyName="fk_group_members_group" references="client_groups(id)" deleteCascade="true"/>
+            </column>
+            <column name="client_id" type="uuid">
+                <constraints primaryKey="true" nullable="false" foreignKeyName="fk_group_members_client" references="clients(id)" deleteCascade="true"/>
+            </column>
+        </createTable>
+        <createIndex tableName="client_group_members" indexName="idx_group_members_client">
+            <column name="client_id"/>
+        </createIndex>
+        <rollback>
+            <dropTable tableName="client_group_members"/>
+            <dropTable tableName="client_groups"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
