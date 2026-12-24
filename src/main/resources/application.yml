@@ -80,6 +80,17 @@ app:
   # No default: an invite carrying the wrong host is worse than a clear error.
   portal-url: ${PORTAL_URL:}
 
+  # Push notifications. Both halves are optional: without its keys a channel is simply off.
+  push:
+    # Browsers. Generate a pair with: npx web-push generate-vapid-keys
+    # Changing the pair later turns push off for everyone who had it on.
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${VAPID_PRIVATE_KEY:}
+    # How a push service can reach us: a mailto: or https: address
+    vapid-subject: ${VAPID_SUBJECT:${PORTAL_URL:}}
+    # The Android app. The service account key file from Firebase, as JSON or base64 of it
+    firebase-service-account: ${FIREBASE_SERVICE_ACCOUNT:}
+
   openai:
     api-key: ${OPENAI_API_KEY}
 

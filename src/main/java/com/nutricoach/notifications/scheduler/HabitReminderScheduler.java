@@ -10,6 +10,7 @@ import com.nutricoach.notifications.entity.NotificationLog;
 import com.nutricoach.notifications.repository.NotificationLogRepository;
 import com.nutricoach.notifications.service.NotificationService;
 import com.nutricoach.notifications.service.PortalLinks;
+import com.nutricoach.notifications.service.PushMessage;
 import com.nutricoach.notifications.service.WhatsAppTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +38,7 @@ public class HabitReminderScheduler {
     private final PortalLinks portalLinks;
 
     /**
-     * Runs daily at 07:00 PM IST. Sends each ACTIVE client at most one WhatsApp message, and only
+     * Runs daily at 07:00 PM IST. Sends each ACTIVE client at most one message, and only
      * if something their coach switched reminders on for is still open today.
      */
     @Scheduled(cron = "0 0 19 * * *", zone = "Asia/Kolkata")
@@ -61,7 +62,7 @@ public class HabitReminderScheduler {
         if (client == null || client.getStatus() != Client.Status.ACTIVE || !hasOpen(coachId, tasks)) return false;
         if (notificationLogRepository.wasSentSince(coachId, clientId, NotificationLog.Type.HABIT_REMINDER,
                 Instant.now().minus(20, ChronoUnit.HOURS))) return false;
-        notificationService.sendWhatsApp(client, WhatsAppTemplate.HABIT_REMINDER,
+        notificationService.notifyClient(client, PushMessage.HABITS, WhatsAppTemplate.HABIT_REMINDER,
                 Map.of("name", client.getName(), "link", portalLinks.to("/portal/home")));
         return true;
     }

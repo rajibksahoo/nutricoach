@@ -56,7 +56,7 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
 
     /**
      * Count unread coach messages (sent by coach, client has not opened them).
-     * This is the signal that decides whether a WhatsApp ping is worth sending: a client sitting on unread
+     * This is the signal that decides whether a ping is worth sending: a client sitting on unread
      * messages has already been pinged and has not come back.
      */
     @Query("""
@@ -65,6 +65,16 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
           AND m.senderType = 'COACH' AND m.readAt IS NULL
         """)
     long countUnreadCoachMessages(
+            @Param("coachId") UUID coachId,
+            @Param("clientId") UUID clientId);
+
+    /** The same for the other direction: client messages the coach has not opened. */
+    @Query("""
+        SELECT COUNT(m) FROM Message m
+        WHERE m.coachId = :coachId AND m.clientId = :clientId
+          AND m.senderType = 'CLIENT' AND m.readAt IS NULL
+        """)
+    long countUnreadClientMessages(
             @Param("coachId") UUID coachId,
             @Param("clientId") UUID clientId);
 

@@ -55,7 +55,8 @@ public class NotificationLog {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    public enum Channel { SMS, WHATSAPP }
-    public enum Type { OTP, MEAL_PLAN_SHARE, CHECK_IN_REMINDER, PROGRESS_UPDATE, BILLING_ALERT, PORTAL_INVITE, NEW_MESSAGE, FORM_REQUEST, HABIT_REMINDER }
+    public enum Channel { SMS, WHATSAPP, PUSH }
+    /** CLIENT_MESSAGE is the only one that goes to the coach; its clientId is who wrote. */
+    public enum Type { OTP, MEAL_PLAN_SHARE, CHECK_IN_REMINDER, PROGRESS_UPDATE, BILLING_ALERT, PORTAL_INVITE, NEW_MESSAGE, FORM_REQUEST, HABIT_REMINDER, CLIENT_MESSAGE, WORKOUT_REMINDER }
     public enum Status { PENDING, SENT, FAILED }
 }

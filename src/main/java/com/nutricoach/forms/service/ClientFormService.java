@@ -14,6 +14,7 @@ import com.nutricoach.forms.repository.ClientFormRepository;
 import com.nutricoach.forms.repository.FormRepository;
 import com.nutricoach.notifications.service.NotificationService;
 import com.nutricoach.notifications.service.PortalLinks;
+import com.nutricoach.notifications.service.PushMessage;
 import com.nutricoach.notifications.service.WhatsAppTemplate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -47,7 +48,7 @@ public class ClientFormService {
                 .toList();
         clients.forEach(client -> {
             clientFormRepository.save(copyFor(client, form));
-            notificationService.sendWhatsAppInBackground(client, WhatsAppTemplate.FORM_REQUEST,
+            notificationService.notifyClientInBackground(client, PushMessage.FORM, WhatsAppTemplate.FORM_REQUEST,
                     Map.of("name", client.getName(), "link", portalLinks.to("/portal/home")));
         });
         return new SendFormResponse(clients.size(), chosen.size() - clients.size());
