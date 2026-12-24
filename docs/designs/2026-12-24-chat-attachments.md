@@ -32,7 +32,7 @@ WhatsApp. While our chat is text only, that part of the conversation stays there
 
 ## Not included
 
-- Location data inside videos sent from a browser is not removed. Photos are clean, and Android removes it
-  when a video is picked.
+- Location data inside videos sent from a browser is not removed. Photos are clean, and Android blanked it
+  out when a video was picked (checked on Android 16).
 - Files uploaded but never sent (the app closed in between) stay in storage.
 - Making videos smaller before sending, several files at once, deleting a message.
