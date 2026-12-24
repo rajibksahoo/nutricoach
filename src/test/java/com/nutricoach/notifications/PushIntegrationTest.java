@@ -62,14 +62,14 @@ class PushIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void setup() {
-        cleanup("9700090001");
-        cleanup("9700090002");
-        coach = coach("9700090001");
-        Coach rival = coach("9700090002");
+        cleanup("9700091001");
+        cleanup("9700091002");
+        coach = coach("9700091001");
+        Coach rival = coach("9700091002");
         coachJwt = jwtService.generateToken(coach.getPhone(), coach.getId(), "ROLE_COACH");
         rivalJwt = jwtService.generateToken(rival.getPhone(), rival.getId(), "ROLE_COACH");
-        asha = client("9700090003", "Asha");
-        ravi = client("9700090004", "Ravi");
+        asha = client("9700091003", "Asha");
+        ravi = client("9700091004", "Ravi");
         ashaJwt = jwtService.generateClientToken(asha.getPhone(), asha.getId(), coach.getId());
         raviJwt = jwtService.generateClientToken(ravi.getPhone(), ravi.getId(), coach.getId());
         doReturn(Result.SENT).when(webPush).send(any(), any());

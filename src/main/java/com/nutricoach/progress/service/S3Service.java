@@ -32,6 +32,11 @@ public class S3Service {
 
     /** Generic pre-signed PUT for any S3 key (e.g. program cover images). */
     public PresignedUploadResult presignUpload(String s3Key, String contentType) {
+        return presignUpload(s3Key, contentType, null);
+    }
+
+    /** With a size, storage refuses a file of any other length. */
+    public PresignedUploadResult presignUpload(String s3Key, String contentType, Long sizeBytes) {
         if (isLocalDev()) {
             return new PresignedUploadResult("https://local-dummy-upload-url.example.com/" + s3Key, s3Key);
         }
@@ -42,6 +47,7 @@ public class S3Service {
                         .bucket(awsProperties.getS3().getBucket())
                         .key(s3Key)
                         .contentType(contentType)
+                        .contentLength(sizeBytes)
                 )
         );
 

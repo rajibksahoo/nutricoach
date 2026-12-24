@@ -11,5 +11,9 @@ public record MessageResponse(
         Message.SenderType senderType,
         String content,
         boolean read,
-        Instant sentAt
-) {}
+        Instant sentAt,
+        Attachment attachment
+) {
+    /** The link works for 60 minutes. {@code seconds} is only known for voice notes. */
+    public record Attachment(Message.AttachmentType type, String url, Integer seconds) {}
+}

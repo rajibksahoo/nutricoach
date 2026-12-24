@@ -3,9 +3,11 @@ package com.nutricoach.messaging.service;
 import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
+import com.nutricoach.messaging.dto.AttachmentUploadResponse;
 import com.nutricoach.messaging.dto.ConversationSummaryResponse;
 import com.nutricoach.messaging.dto.MessageResponse;
 import com.nutricoach.messaging.dto.SendMessageRequest;
+import com.nutricoach.messaging.dto.StartAttachmentRequest;
 import com.nutricoach.messaging.entity.Message;
 import com.nutricoach.messaging.mapper.MessageMapper;
 import com.nutricoach.messaging.repository.MessageRepository;
@@ -30,6 +32,7 @@ public class MessageService {
     private final ClientRepository clientRepository;
     private final MessageMapper messageMapper;
     private final MessageNotifier messageNotifier;
+    private final MessageAttachments attachments;
 
     /** Returns all clients for a coach as conversations, sorted by most recent message (clients with no messages appear last). */
     @Transactional(readOnly = true)
@@ -59,7 +62,7 @@ public class MessageService {
         messageRepository.markAllAsRead(coachId, clientId, Instant.now());
         return messageRepository.findByCoachIdAndClientIdOrderByCreatedAtAsc(coachId, clientId)
                 .stream()
-                .map(messageMapper::toResponse)
+                .map(this::toResponse)
                 .toList();
     }
 
@@ -72,14 +75,7 @@ public class MessageService {
         // the count can no longer tell us whether the client was already behind.
         boolean hadUnreadBefore = messageRepository.countUnreadCoachMessages(coachId, clientId) > 0;
 
-        Message message = Message.builder()
-                .coachId(coachId)
-                .clientId(clientId)
-                .senderType(Message.SenderType.COACH)
-                .content(request.content().trim())
-                .build();
-
-        MessageResponse response = messageMapper.toResponse(messageRepository.save(message));
+        MessageResponse response = save(coachId, clientId, Message.SenderType.COACH, request);
 
         // Async and self-contained: in-app messaging is useless if the client is
         // never told, but a push or WhatsApp outage must not fail the coach's send.
@@ -100,7 +96,7 @@ public class MessageService {
                 ? messageRepository.findByCoachIdAndClientIdOrderByCreatedAtAsc(coachId, clientId)
                 : messageRepository.findByCoachIdAndClientIdAndCreatedAtAfterOrderByCreatedAtAsc(coachId, clientId, after);
         return messages.stream()
-                .map(messageMapper::toResponse)
+                .map(this::toResponse)
                 .toList();
     }
 
@@ -108,25 +104,50 @@ public class MessageService {
     @Transactional
     public MessageResponse sendMessageFromClient(UUID clientId, UUID coachId, SendMessageRequest request) {
         boolean hadUnreadBefore = messageRepository.countUnreadClientMessages(coachId, clientId) > 0;
-        Message message = Message.builder()
-                .coachId(coachId)
-                .clientId(clientId)
-                .senderType(Message.SenderType.CLIENT)
-                .content(request.content().trim())
-                .build();
-        MessageResponse response = messageMapper.toResponse(messageRepository.save(message));
+        MessageResponse response = save(coachId, clientId, Message.SenderType.CLIENT, request);
         messageNotifier.notifyCoach(coachId, clientId, hadUnreadBefore);
         return response;
     }
 
+    /** The first step of sending a file from the coach: where to upload it. */
+    @Transactional(readOnly = true)
+    public AttachmentUploadResponse startAttachment(UUID coachId, UUID clientId, StartAttachmentRequest request) {
+        validateClientBelongsToCoach(clientId, coachId);
+        return attachments.startUpload(coachId, clientId, request);
+    }
+
+    /** The same for the client, whose own token already says who both sides are. */
+    public AttachmentUploadResponse startAttachmentFromClient(UUID clientId, UUID coachId, StartAttachmentRequest request) {
+        return attachments.startUpload(coachId, clientId, request);
+    }
+
     // ── private helpers ───────────────────────────────────────────────────────
+
+    private MessageResponse save(UUID coachId, UUID clientId, Message.SenderType sender, SendMessageRequest request) {
+        Message message = Message.builder()
+                .coachId(coachId)
+                .clientId(clientId)
+                .senderType(sender)
+                .content(request.content() == null ? "" : request.content().trim())
+                .build();
+        if (request.attachmentKey() != null) {
+            attachments.attach(message, request.attachmentKey(), request.attachmentSeconds());
+        } else if (message.getContent().isEmpty()) {
+            throw NutriCoachException.badRequest("Write a message or attach a file");
+        }
+        return toResponse(messageRepository.save(message));
+    }
+
+    private MessageResponse toResponse(Message message) {
+        return messageMapper.toResponse(message, attachments.toResponse(message));
+    }
 
     private ConversationSummaryResponse toSummary(Client client, Optional<Message> latest, long unread) {
         return new ConversationSummaryResponse(
                 client.getId(),
                 client.getName(),
                 client.getPhone(),
-                latest.map(Message::getContent).orElse(null),
+                latest.map(Message::preview).orElse(null),
                 latest.map(Message::getSenderType).orElse(null),
                 latest.map(Message::getCreatedAt).orElse(null),
                 unread
