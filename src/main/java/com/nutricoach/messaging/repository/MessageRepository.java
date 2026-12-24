@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Repository
@@ -67,6 +68,13 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     long countUnreadCoachMessages(
             @Param("coachId") UUID coachId,
             @Param("clientId") UUID clientId);
+
+    /** The clients sitting on unread coach messages, in one query: a message to many must not count per client. */
+    @Query("""
+        SELECT DISTINCT m.clientId FROM Message m
+        WHERE m.coachId = :coachId AND m.senderType = 'COACH' AND m.readAt IS NULL
+        """)
+    Set<UUID> findClientsWithUnreadCoachMessages(@Param("coachId") UUID coachId);
 
     /** The same for the other direction: client messages the coach has not opened. */
     @Query("""

@@ -249,6 +249,9 @@ These are not known failures. They are things nobody has ever seen work.
   Try each kind from a real iPhone to the coach's browser and back: iPhones record in
   different formats, and some of their videos may not play in every desktop browser.
 
+- **The coach app on a real phone.** Checked at phone sizes in a desktop browser on 2026-12-24.
+  On an iPhone, look at the notch, the home bar, and the message box while the keyboard is open.
+
 - **Notifications on real devices.** Browser push was delivered for real in desktop
   Chrome on 2026-12-24. An iPhone, Firefox and Android with a real Firebase project
   are untested. Turn it on in Profile, have the other side send a message, and check

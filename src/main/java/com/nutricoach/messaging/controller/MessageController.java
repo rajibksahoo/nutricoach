@@ -3,6 +3,8 @@ package com.nutricoach.messaging.controller;
 import com.nutricoach.common.response.ApiResponse;
 import com.nutricoach.common.security.SecurityUtils;
 import com.nutricoach.messaging.dto.AttachmentUploadResponse;
+import com.nutricoach.messaging.dto.BroadcastRequest;
+import com.nutricoach.messaging.dto.BroadcastResponse;
 import com.nutricoach.messaging.dto.ConversationSummaryResponse;
 import com.nutricoach.messaging.dto.MessageResponse;
 import com.nutricoach.messaging.dto.SendMessageRequest;
@@ -65,5 +67,12 @@ public class MessageController {
         AttachmentUploadResponse upload =
                 messageService.startAttachment(securityUtils.getCurrentCoachId(), clientId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Upload to the provided URL", upload));
+    }
+
+    @PostMapping("/broadcast")
+    @Operation(summary = "Send one message to several clients", description = "Each gets it in their own chat. {name} becomes the client's first name. If any client is not found, nothing is sent.")
+    public ResponseEntity<ApiResponse<BroadcastResponse>> broadcast(@Valid @RequestBody BroadcastRequest request) {
+        BroadcastResponse sent = messageService.broadcast(securityUtils.getCurrentCoachId(), request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Messages sent", sent));
     }
 }
