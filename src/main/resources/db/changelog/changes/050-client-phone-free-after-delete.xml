@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- This constraint also counted deleted clients, so a coach who removed someone could never add -->
+    <!-- that number again. uq_clients_phone_active (028) already keeps a number unique among clients -->
+    <!-- who are not deleted, across all coaches.                                                     -->
+    <!-- The rollback fails if a number has since been deleted and added again by the same coach.     -->
+    <changeSet id="050-client-phone-free-after-delete" author="nutricoach">
+        <dropUniqueConstraint tableName="clients" constraintName="uq_clients_coach_phone"/>
+        <rollback>
+            <addUniqueConstraint tableName="clients" constraintName="uq_clients_coach_phone" columnNames="coach_id, phone"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

@@ -43,17 +43,32 @@ public class ClientService {
     public ClientResponse create(CreateClientRequest req, UUID coachId) {
         subscriptionGate.requireClientSlot(coachId);
 
+        if (clientRepository.existsByCoachIdAndPhoneAndDeletedAtIsNull(coachId, req.phone())) {
+            throw NutriCoachException.conflict("A client with this phone number already exists");
+        }
+
         if (clientRepository.existsByPhoneAndDeletedAtIsNull(req.phone())) {
             throw NutriCoachException.conflict(
                     "This client is already registered with another coach on NutriCoach. " +
                     "A client can only be managed by one coach at a time.");
         }
 
-        if (clientRepository.existsByCoachIdAndPhoneAndDeletedAtIsNull(coachId, req.phone())) {
-            throw NutriCoachException.conflict("A client with this phone number already exists");
-        }
+        return addAll(List.of(req), coachId).getFirst();
+    }
 
-        Client client = Client.builder()
+    /**
+     * Adds clients in the order given, in one batch. Checks nothing: the caller has made sure that
+     * the numbers are free and that the coach's plan has room.
+     */
+    @Transactional
+    public List<ClientResponse> addAll(List<CreateClientRequest> requests, UUID coachId) {
+        List<Client> saved = clientRepository.saveAll(requests.stream().map(req -> newClient(req, coachId)).toList());
+        clientFormService.sendIntakeForms(coachId, saved);
+        return saved.stream().map(ClientResponse::from).toList();
+    }
+
+    private static Client newClient(CreateClientRequest req, UUID coachId) {
+        return Client.builder()
                 .coachId(coachId)
                 .phone(req.phone())
                 .name(req.name())
@@ -69,10 +84,6 @@ public class ClientService {
                 .healthConditions(req.healthConditions())
                 .allergies(req.allergies())
                 .build();
-
-        Client saved = clientRepository.save(client);
-        clientFormService.sendIntakeForms(saved);
-        return ClientResponse.from(saved);
     }
 
     @Transactional

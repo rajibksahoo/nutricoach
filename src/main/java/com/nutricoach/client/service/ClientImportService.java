@@ -1,6 +1,7 @@
 package com.nutricoach.client.service;
 
 import com.nutricoach.billing.service.SubscriptionGate;
+import com.nutricoach.client.dto.ClientResponse;
 import com.nutricoach.client.dto.CreateClientRequest;
 import com.nutricoach.client.dto.ImportClientsRequest;
 import com.nutricoach.client.dto.ImportClientsResponse;
@@ -13,6 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /** Adds clients from a coach's spreadsheet. Checking and importing apply the same rules. */
 @Service
@@ -20,6 +24,7 @@ import java.util.*;
 public class ClientImportService {
 
     private static final int GROUP_NAME_MAX = 60;
+    private static final Pattern INDIAN_MOBILE = Pattern.compile("(?:(?:00)?91)?0?([6-9]\\d{9})");
 
     private final ClientRepository clientRepository;
     private final ClientService clientService;
@@ -32,10 +37,11 @@ public class ClientImportService {
         int slots = subscriptionGate.clientSlotsLeft(coachId);
         int free = slots;
         Set<String> seen = new HashSet<>();
+        Map<String, UUID> coachByPhone = coachByPhone(request);
         List<ImportClientsResponse.Row> rows = new ArrayList<>();
         for (ImportClientsRequest.Row raw : request.rows()) {
             CreateClientRequest client = read(raw);
-            String problem = problemWith(client, coachId, seen);
+            String problem = problemWith(client, coachId, coachByPhone, seen);
             if (problem == null && free-- <= 0) problem = "Your plan has no room for more clients";
             rows.add(new ImportClientsResponse.Row(client.name(), client.phone(), client.email(), client.goal(),
                     groups(raw.groups()), problem, note(raw, client), null));
@@ -47,34 +53,42 @@ public class ClientImportService {
     @Transactional
     public ImportClientsResponse run(UUID coachId, ImportClientsRequest request) {
         ImportClientsResponse checked = check(coachId, request);
+        Iterator<ClientResponse> added = clientService.addAll(checked.rows().stream()
+                .filter(row -> row.problem() == null)
+                .map(row -> request(row.name(), row.phone(), row.email(), row.goal())).toList(), coachId).iterator();
         List<ImportClientsResponse.Row> rows = new ArrayList<>();
+        Map<String, List<UUID>> groups = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (ImportClientsResponse.Row row : checked.rows()) {
             if (row.problem() != null) {
                 rows.add(row);
                 continue;
             }
-            UUID id = clientService.create(request(row.name(), row.phone(), row.email(), row.goal()), coachId).id();
-            row.groups().forEach(group -> groupService.addToNamed(coachId, group, id));
+            UUID id = added.next().id();
+            row.groups().forEach(group -> groups.computeIfAbsent(group, name -> new ArrayList<>()).add(id));
             rows.add(new ImportClientsResponse.Row(row.name(), row.phone(), row.email(), row.goal(), row.groups(),
                     null, row.note(), id));
         }
+        groups.forEach((name, clientIds) -> groupService.addToNamed(coachId, name, clientIds));
         return new ImportClientsResponse(checked.slotsLeft(), rows);
     }
 
-    private String problemWith(CreateClientRequest client, UUID coachId, Set<String> seen) {
+    /** Which coach has each number in the list that is already someone's client. */
+    private Map<String, UUID> coachByPhone(ImportClientsRequest request) {
+        Set<String> phones = request.rows().stream().map(row -> phone(row.phone())).collect(Collectors.toSet());
+        return clientRepository.findByPhoneInAndDeletedAtIsNull(phones).stream()
+                .collect(Collectors.toMap(Client::getPhone, Client::getCoachId));
+    }
+
+    private String problemWith(CreateClientRequest client, UUID coachId, Map<String, UUID> coachByPhone, Set<String> seen) {
         // The same rules, and the same words, as adding a client by hand. Name first, then phone.
         Optional<String> invalid = validator.validate(client).stream()
                 .sorted(Comparator.comparing(v -> v.getPropertyPath().toString()))
                 .map(ConstraintViolation::getMessage).findFirst();
         if (invalid.isPresent()) return invalid.get();
         if (!seen.add(client.phone())) return "This number is in the list twice";
-        if (clientRepository.existsByCoachIdAndPhoneAndDeletedAtIsNull(coachId, client.phone())) {
-            return "Already your client";
-        }
-        if (clientRepository.existsByPhoneAndDeletedAtIsNull(client.phone())) {
-            return "Already registered with another coach";
-        }
-        return null;
+        UUID holder = coachByPhone.get(client.phone());
+        if (holder == null) return null;
+        return holder.equals(coachId) ? "Already your client" : "Already registered with another coach";
     }
 
     private static CreateClientRequest read(ImportClientsRequest.Row raw) {
@@ -86,19 +100,24 @@ public class ClientImportService {
         return new CreateClientRequest(phone, name, email, null, null, null, null, null, goal, null, null, null, null);
     }
 
-    /** "+91 98765 43210", "098765-43210" and "9876543210" are the same number. */
+    /**
+     * "+91 98765 43210", "098765-43210", "9,876,543,210" and "9876543210.0" are the same number.
+     * Anything that is not one Indian mobile number stays as it was written, so the coach can recognise it.
+     */
     static String phone(String raw) {
-        String digits = text(raw).replaceAll("[\\s().+-]", "");
-        if (digits.length() == 12 && digits.startsWith("91")) return digits.substring(2);
-        if (digits.length() == 11 && digits.startsWith("0")) return digits.substring(1);
-        return digits;
+        String written = text(raw);
+        if (written.contains("/")) return written; // two numbers
+        String digits = written.replaceFirst("\\.0+$", "").replaceAll("[^\\p{L}\\p{N}]", "");
+        Matcher mobile = INDIAN_MOBILE.matcher(digits);
+        return mobile.matches() ? mobile.group(1) : written;
     }
 
     /** What coaches write: "Weight loss", "fat loss", "muscle-gain", "MAINTENANCE". Null when unknown. */
     static Client.Goal goal(String raw) {
         String words = text(raw).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ").strip();
         if (words.isEmpty()) return null;
-        if (words.contains("loss") || words.contains("lose") || words.contains("cut")) return Client.Goal.WEIGHT_LOSS;
+        if (words.contains("loss") || words.contains("lose") || words.contains("cut")
+                || words.contains("reduc") || words.contains("slim")) return Client.Goal.WEIGHT_LOSS;
         if (words.contains("muscle") || words.contains("bulk") || words.contains("strength")) return Client.Goal.MUSCLE_GAIN;
         if (words.contains("gain")) return Client.Goal.WEIGHT_GAIN;
         if (words.contains("maint")) return Client.Goal.MAINTENANCE;
@@ -107,8 +126,8 @@ public class ClientImportService {
 
     private static List<String> groups(String raw) {
         Map<String, String> names = new LinkedHashMap<>();
-        for (String part : text(raw).split("[,;]")) {
-            String name = part.strip();
+        for (String part : raw == null ? new String[0] : raw.split("[,;\\r\\n]")) {
+            String name = text(part);
             if (name.length() > GROUP_NAME_MAX) name = name.substring(0, GROUP_NAME_MAX).strip();
             if (!name.isEmpty()) names.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
         }
@@ -120,7 +139,13 @@ public class ClientImportService {
                 ? "Goal left empty: \u201c" + text(raw.goal()) + "\u201d is not one we know" : null;
     }
 
+    /**
+     * Without what copying brings along unseen: text direction marks, line breaks, non-breaking spaces and
+     * control characters. Joiners stay, because names in Indian scripts need them.
+     */
     private static String text(String raw) {
-        return raw == null ? "" : raw.strip();
+        if (raw == null) return "";
+        return raw.replaceAll("[\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]", "")
+                .replaceAll("[\\p{Z}\\p{Cc}]+", " ").strip();
     }
 }

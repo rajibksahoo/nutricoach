@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -62,12 +63,12 @@ public class ClientGroupService {
         return list(coachId);
     }
 
-    /** Adds a client to the group with this name, making the group if it is new. */
+    /** Adds clients to the group with this name, making the group if it is new. */
     @Transactional
-    public void addToNamed(UUID coachId, String name, UUID clientId) {
+    public void addToNamed(UUID coachId, String name, Collection<UUID> clientIds) {
         groupRepository.findByCoachIdAndNameIgnoreCaseAndDeletedAtIsNull(coachId, name)
                 .orElseGet(() -> groupRepository.save(ClientGroup.builder().coachId(coachId).name(name).build()))
-                .getClientIds().add(clientId);
+                .getClientIds().addAll(clientIds);
     }
 
     private ClientGroupResponse save(ClientGroup group, SaveClientGroupRequest request) {

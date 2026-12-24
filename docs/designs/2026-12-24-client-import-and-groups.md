@@ -20,6 +20,9 @@ uses up the trial. And coaches think in batches ("Morning", "Online"), not in si
 - The server checks and imports with the same rules and words as adding a client by hand.
 - No `.xlsx` files: reading them needs another library, and copy and paste covers it. The screen says so.
 - At most 500 rows at a time. Rows beyond the plan's client limit are left out and the screen links to the plans.
+- A cell is cleaned of what copying brings along unseen, and a mobile number is read however a sheet or a phone
+  writes it. Anything that is not one Indian mobile number is left out and shown as it was written.
+- A deleted client can be added again. A leftover rule in the database (changeset 050) used to refuse the number.
 - Nobody is messaged by an import. WhatsApp requires that people agreed to be messaged first.
 
 ## Not included

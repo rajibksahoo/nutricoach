@@ -122,4 +122,7 @@
     <!-- Clients become active by themselves, and can be put in groups -->
     <include file="db/changelog/changes/049-client-start-and-groups.xml"/>
 
+    <!-- A deleted client can be added again with the same number -->
+    <include file="db/changelog/changes/050-client-phone-free-after-delete.xml"/>
+
 </databaseChangeLog>

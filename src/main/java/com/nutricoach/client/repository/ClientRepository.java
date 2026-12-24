@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,4 +47,7 @@ public interface ClientRepository extends JpaRepository<Client, UUID> {
     Optional<Client> findByPhoneAndDeletedAtIsNull(String phone);
 
     boolean existsByPhoneAndDeletedAtIsNull(String phone);
+
+    /** Of these numbers, the ones someone already has, whichever coach holds them. */
+    List<Client> findByPhoneInAndDeletedAtIsNull(Collection<String> phones);
 }

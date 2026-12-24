@@ -54,12 +54,13 @@ public class ClientFormService {
         return new SendFormResponse(clients.size(), chosen.size() - clients.size());
     }
 
-    /** Gives a client who was just added the coach's intake forms. The portal invite is their notification. */
+    /** Gives clients who were just added the coach's intake forms. The portal invite is their notification. */
     @Transactional
-    public void sendIntakeForms(Client client) {
-        formRepository.findByCoachIdAndTypeAndAutomaticTrueAndDeletedAtIsNull(
-                        client.getCoachId(), Form.Type.QUESTIONNAIRE)
-                .forEach(form -> clientFormRepository.save(copyFor(client, form)));
+    public void sendIntakeForms(UUID coachId, List<Client> clients) {
+        List<Form> forms = formRepository.findByCoachIdAndTypeAndAutomaticTrueAndDeletedAtIsNull(
+                coachId, Form.Type.QUESTIONNAIRE);
+        clientFormRepository.saveAll(clients.stream()
+                .flatMap(client -> forms.stream().map(form -> copyFor(client, form))).toList());
     }
 
     @Transactional(readOnly = true)

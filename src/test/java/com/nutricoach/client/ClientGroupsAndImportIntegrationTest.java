@@ -55,6 +55,8 @@ class ClientGroupsAndImportIntegrationTest extends AbstractIntegrationTest {
     void setup() {
         for (String phone : List.of("9700094001", "9700094002")) {
             coachRepository.findByPhone(phone).ifPresent(old -> {
+                jdbc.update("DELETE FROM client_forms WHERE coach_id = ?", old.getId());
+                jdbc.update("DELETE FROM forms WHERE coach_id = ?", old.getId());
                 jdbc.update("DELETE FROM client_workout_schedules WHERE coach_id = ?", old.getId());
                 jdbc.update("DELETE FROM client_workout_assignments WHERE coach_id = ?", old.getId());
                 jdbc.update("DELETE FROM client_program_assignments WHERE coach_id = ?", old.getId());
@@ -226,6 +228,68 @@ class ClientGroupsAndImportIntegrationTest extends AbstractIntegrationTest {
         list(jwt).andExpect(jsonPath("$.data[*].name", contains("New group", "online")))
                 .andExpect(jsonPath("$.data[0].clientIds", contains(two)))
                 .andExpect(jsonPath("$.data[1].clientIds", containsInAnyOrder(asha.getId().toString(), one, two)));
+    }
+
+    @Test
+    void aDeletedClient_canBeAddedAgain_byHandAndByImport() throws Exception {
+        for (Client gone : List.of(asha, ravi)) {
+            mockMvc.perform(delete("/api/v1/clients/" + gone.getId()).header("Authorization", "Bearer " + jwt))
+                    .andExpect(status().isOk());
+        }
+        send(post("/api/v1/clients"), jwt, Map.of("name", "Asha", "phone", asha.getPhone())).andExpect(status().isCreated());
+        send(post(IMPORT), jwt, Map.of("rows", List.of(
+                row("Karan", "9700094011", "", "", ""), row("Ravi", ravi.getPhone(), "", "", ""))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.rows[0].clientId").isNotEmpty())
+                .andExpect(jsonPath("$.data.rows[1].clientId").isNotEmpty());
+        assertThat(clientRepository.countByCoachIdAndDeletedAtIsNull(coach.getId())).isEqualTo(3);
+        // Now that they are back, the number is taken, and the message says by whom.
+        send(post("/api/v1/clients"), jwt, Map.of("name", "Asha", "phone", asha.getPhone())).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("A client with this phone number already exists"));
+    }
+
+    @Test
+    void check_readsNumbersTheWaySheetsAndPhonesWriteThem() throws Exception {
+        List<String> written = List.of("\u202a+91 97000 94010\u202c", "+91\u00a097000\u00a094010", "97000\u201194010",
+                "00919700094010", "9,700,094,010", "9,70,00,94,010", "9700094010.0", "'9700094010", "+91 09700094010");
+        for (String phone : written) {
+            send(post(IMPORT + "/check"), jwt, Map.of("rows", List.of(row("X", phone, "", "", ""))))
+                    .andExpect(jsonPath("$.data.rows[0].phone").value("9700094010"))
+                    .andExpect(jsonPath("$.data.rows[0].problem").doesNotExist());
+        }
+        // Not Indian, or not one number: shown as it was written.
+        for (String phone : List.of("+1 970 009 4010", "+44 9700094010", "9700094010 / 9700094011", "9.70009E+09")) {
+            send(post(IMPORT + "/check"), jwt, Map.of("rows", List.of(row("X", phone, "", "", ""))))
+                    .andExpect(jsonPath("$.data.rows[0].phone").value(phone))
+                    .andExpect(jsonPath("$.data.rows[0].problem").value("Enter a valid 10-digit Indian mobile number"));
+        }
+    }
+
+    @Test
+    void import_cleansInvisibleCharacters() throws Exception {
+        send(post(IMPORT), jwt, Map.of("rows", List.of(
+                row("\u00a0Zoya\u00a0\u0000\n Khan ", "9700094010", "", "Fat reduction", "Online\nMorning"),
+                row("\u00a0", "9700094011", "", "", ""))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.rows[0].name").value("Zoya Khan"))
+                .andExpect(jsonPath("$.data.rows[0].goal").value("WEIGHT_LOSS"))
+                .andExpect(jsonPath("$.data.rows[0].groups", contains("Online", "Morning")))
+                .andExpect(jsonPath("$.data.rows[1].problem").value("Name is required"));
+    }
+
+    @Test
+    void import_givesEveryoneTheIntakeForms() throws Exception {
+        send(post("/api/v1/forms"), jwt, Map.of("name", "Health", "type", "QUESTIONNAIRE", "automatic", true,
+                "questions", List.of(Map.of("type", "SHORT_TEXT", "label", "Any injuries?", "required", false, "alertOnYes", false))))
+                .andExpect(status().isCreated());
+        String body = send(post(IMPORT), jwt, Map.of("rows", List.of(
+                row("One", "9700094010", "", "", ""), row("Two", "9700094011", "", "", ""))))
+                .andReturn().getResponse().getContentAsString();
+        for (int i = 0; i < 2; i++) {
+            Integer forms = jdbc.queryForObject("SELECT count(*) FROM client_forms WHERE client_id = ?::uuid", Integer.class,
+                    (String) JsonPath.read(body, "$.data.rows[" + i + "].clientId"));
+            assertThat(forms).isEqualTo(1);
+        }
     }
 
     @Test
