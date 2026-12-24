@@ -1,5 +1,6 @@
 package com.nutricoach.client.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -14,6 +15,7 @@ public record ImportClientsRequest(
         List<@NotNull @Valid Row> rows
 ) {
     /** @param groups group names separated by commas or semicolons */
+    @Schema(name = "ImportClientRow") // the API spec merges types with the same simple name
     public record Row(
             @Size(max = 500) String name,
             @Size(max = 500) String phone,
