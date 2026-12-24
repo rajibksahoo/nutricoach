@@ -56,7 +56,7 @@ public class NotificationLog {
     private Instant createdAt;
 
     public enum Channel { SMS, WHATSAPP, PUSH }
-    /** CLIENT_MESSAGE is the only one that goes to the coach; its clientId is who wrote. */
-    public enum Type { OTP, MEAL_PLAN_SHARE, CHECK_IN_REMINDER, PROGRESS_UPDATE, BILLING_ALERT, PORTAL_INVITE, NEW_MESSAGE, FORM_REQUEST, HABIT_REMINDER, CLIENT_MESSAGE, WORKOUT_REMINDER }
+    /** CLIENT_MESSAGE and PAYMENT_REPORTED go to the coach; their clientId is who it is about. */
+    public enum Type { OTP, MEAL_PLAN_SHARE, CHECK_IN_REMINDER, PROGRESS_UPDATE, BILLING_ALERT, PORTAL_INVITE, NEW_MESSAGE, FORM_REQUEST, HABIT_REMINDER, CLIENT_MESSAGE, WORKOUT_REMINDER, PAYMENT_REMINDER, PAYMENT_REPORTED }
     public enum Status { PENDING, SENT, FAILED }
 }

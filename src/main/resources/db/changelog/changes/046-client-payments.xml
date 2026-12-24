@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- Clients pay this directly. Money never passes through us. -->
+    <changeSet id="046-coach-upi-id" author="nutricoach">
+        <addColumn tableName="coaches">
+            <column name="upi_id" type="varchar(100)"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="coaches" columnName="upi_id"/>
+        </rollback>
+    </changeSet>
+
+    <!-- What a coach sells. Only fills in new payments; changing one leaves those alone. -->
+    <changeSet id="046-create-coach-packages" author="nutricoach">
+        <createTable tableName="coach_packages">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="coach_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_coach_packages_coach" references="coaches(id)"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount_paise" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="repeat_months" type="integer"/>
+            <column name="deleted_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="coach_packages" indexName="idx_coach_packages_coach">
+            <column name="coach_id"/>
+        </createIndex>
+        <rollback>
+            <dropTable tableName="coach_packages"/>
+        </rollback>
+    </changeSet>
+
+    <!-- One amount a client owes or has paid. A repeating one gets its successor when it is paid. -->
+    <changeSet id="046-create-client-payments" author="nutricoach">
+        <createTable tableName="client_payments">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="coach_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_client_payments_coach" references="coaches(id)"/>
+            </column>
+            <column name="client_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_client_payments_client" references="clients(id)"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount_paise" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="due_on" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="repeat_months" type="integer"/>
+            <!-- Due on the 31st: 28 February must be followed by 31 March, not 28 March. -->
+            <column name="renewal_day" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remind" type="boolean" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reported_at" type="timestamptz"/>
+            <column name="paid_on" type="date"/>
+            <column name="previous_id" type="uuid">
+                <constraints foreignKeyName="fk_client_payments_previous" references="client_payments(id)"/>
+            </column>
+            <column name="deleted_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="client_payments" indexName="idx_client_payments_coach_client">
+            <column name="coach_id"/>
+            <column name="client_id"/>
+        </createIndex>
+        <sql>
+            ALTER TABLE client_payments ADD CONSTRAINT chk_client_payments_amount CHECK (amount_paise &gt; 0);
+            ALTER TABLE client_payments ADD CONSTRAINT chk_client_payments_repeat
+                CHECK (repeat_months IS NULL OR repeat_months BETWEEN 1 AND 12);
+            CREATE UNIQUE INDEX uq_client_payments_previous ON client_payments (previous_id)
+                WHERE deleted_at IS NULL;
+            CREATE INDEX idx_client_payments_open ON client_payments (due_on)
+                WHERE paid_on IS NULL AND deleted_at IS NULL;
+        </sql>
+        <rollback>
+            <dropTable tableName="client_payments"/>
+        </rollback>
+    </changeSet>
+
+    <!-- The constraint name is the one set in changeset 011; see 029 for the caveat. -->
+    <changeSet id="046-notification-types" author="nutricoach">
+        <sql>
+            ALTER TABLE notification_logs DROP CONSTRAINT IF EXISTS chk_notif_logs_type;
+            ALTER TABLE notification_logs ADD CONSTRAINT chk_notif_logs_type
+                CHECK (type IN ('OTP', 'MEAL_PLAN_SHARE', 'CHECK_IN_REMINDER',
+                                'PROGRESS_UPDATE', 'BILLING_ALERT', 'PORTAL_INVITE',
+                                'NEW_MESSAGE', 'FORM_REQUEST', 'HABIT_REMINDER',
+                                'CLIENT_MESSAGE', 'WORKOUT_REMINDER',
+                                'PAYMENT_REMINDER', 'PAYMENT_REPORTED'));
+        </sql>
+        <rollback>
+            <sql>
+                DELETE FROM notification_logs WHERE type IN ('PAYMENT_REMINDER', 'PAYMENT_REPORTED');
+                ALTER TABLE notification_logs DROP CONSTRAINT IF EXISTS chk_notif_logs_type;
+                ALTER TABLE notification_logs ADD CONSTRAINT chk_notif_logs_type
+                    CHECK (type IN ('OTP', 'MEAL_PLAN_SHARE', 'CHECK_IN_REMINDER',
+                                    'PROGRESS_UPDATE', 'BILLING_ALERT', 'PORTAL_INVITE',
+                                    'NEW_MESSAGE', 'FORM_REQUEST', 'HABIT_REMINDER',
+                                    'CLIENT_MESSAGE', 'WORKOUT_REMINDER'));
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

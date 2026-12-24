@@ -37,7 +37,12 @@ public enum WhatsAppTemplate {
             "Hi {{name}}! Your coach has sent you a form to fill in on NutriCoach. Open {{link}} to answer it."),
 
     HABIT_REMINDER("nutricoach_habit_reminder", NotificationLog.Type.HABIT_REMINDER,
-            "Hi {{name}}! You still have something to tick off on NutriCoach today. Open {{link}} to log it.");
+            "Hi {{name}}! You still have something to tick off on NutriCoach today. Open {{link}} to log it."),
+
+    /** Sent before and after the due date, so it says neither "is" nor "was" due. */
+    PAYMENT_REMINDER("nutricoach_payment_reminder", NotificationLog.Type.PAYMENT_REMINDER,
+            "Hi {{name}}! A reminder about your coaching payment of {{amount}}, due {{date}}. "
+                    + "Open {{link}} to see how to pay your coach.");
 
     private final String templateName;
     private final NotificationLog.Type type;

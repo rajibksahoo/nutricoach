@@ -35,4 +35,14 @@ public record PushMessage(String title, String body, String path, String tag, Du
         String body = others == 0 ? workoutName : workoutName + " and " + others + " more";
         return new PushMessage("Today's workout", body, "/portal/workouts", "workout", Duration.ofHours(12));
     }
+
+    public static PushMessage payment(String dueDate, boolean late) {
+        return new PushMessage("Your coaching payment", (late ? "It was due on " : "Due on ") + dueDate
+                + ". Tap to see how to pay.", "/portal/payments", "payment", Duration.ofHours(12));
+    }
+
+    public static PushMessage paymentReported(UUID clientId, String clientName) {
+        return new PushMessage(clientName + " says they've paid", "Check that it arrived, then mark it as paid.",
+                "/clients/" + clientId + "?tab=payments", "payment-" + clientId, Duration.ofDays(1));
+    }
 }

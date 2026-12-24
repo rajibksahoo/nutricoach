@@ -110,4 +110,7 @@
     <!-- Photos, videos and voice notes in chat -->
     <include file="db/changelog/changes/045-message-attachments.xml"/>
 
+    <!-- What clients owe their coach, paid to the coach's own UPI ID -->
+    <include file="db/changelog/changes/046-client-payments.xml"/>
+
 </databaseChangeLog>

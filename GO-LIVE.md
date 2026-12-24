@@ -86,7 +86,7 @@ refuses to run without `-PnutricoachApiUrl=https://your-api-host/`.
 ### 1.6 WhatsApp templates must be approved
 
 WhatsApp only lets a business start a conversation with a pre-approved template.
-Create these six in WATI (category **Utility**, language **English**) and wait for
+Create these seven in WATI (category **Utility**, language **English**) and wait for
 approval. The names and `{{variables}}` must match exactly; the source of truth is
 `WhatsAppTemplate.java`. Until a template is approved, its messages fail and are
 logged as `FAILED`.
@@ -99,6 +99,7 @@ logged as `FAILED`.
 | `nutricoach_new_message` | Hi {{name}}! You have a new message from your coach on NutriCoach. Open {{link}} to read and reply. |
 | `nutricoach_form_request` | Hi {{name}}! Your coach has sent you a form to fill in on NutriCoach. Open {{link}} to answer it. |
 | `nutricoach_habit_reminder` | Hi {{name}}! You still have something to tick off on NutriCoach today. Open {{link}} to log it. |
+| `nutricoach_payment_reminder` | Hi {{name}}! A reminder about your coaching payment of {{amount}}, due {{date}}. Open {{link}} to see how to pay your coach. |
 
 WhatsApp also requires that people have agreed to be messaged, so coaches should
 have each client's OK before adding their number.

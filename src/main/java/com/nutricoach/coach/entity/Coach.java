@@ -30,6 +30,10 @@ public class Coach extends BaseEntity {
     @Column(length = 15)
     private String gstin;
 
+    /** Where clients pay this coach. Null until the coach adds it. */
+    @Column(name = "upi_id", length = 100)
+    private String upiId;
+
     @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(name = "subscription_tier", nullable = false, length = 20)

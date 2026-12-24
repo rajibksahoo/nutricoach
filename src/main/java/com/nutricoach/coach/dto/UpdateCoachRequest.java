@@ -17,5 +17,11 @@ public record UpdateCoachRequest(
 
         @Pattern(regexp = "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$",
                  message = "Invalid GSTIN format")
-        String gstin
+        String gstin,
+
+        /** Where clients pay the coach, such as name@okhdfcbank. Empty removes it. */
+        @Size(max = 100, message = "UPI ID must be under 100 characters")
+        @Pattern(regexp = "^$|^[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9]+$",
+                 message = "Enter a valid UPI ID, such as name@okhdfcbank")
+        String upiId
 ) {}

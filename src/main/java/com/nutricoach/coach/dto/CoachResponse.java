@@ -12,6 +12,7 @@ public record CoachResponse(
         String email,
         String businessName,
         String gstin,
+        String upiId,
         Coach.SubscriptionTier subscriptionTier,
         Coach.SubscriptionStatus subscriptionStatus,
         Instant trialEndsAt,
