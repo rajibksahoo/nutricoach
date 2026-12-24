@@ -116,4 +116,7 @@
     <!-- Answers a coach sends often -->
     <include file="db/changelog/changes/047-saved-replies.xml"/>
 
+    <!-- A video for every built-in exercise -->
+    <include file="db/changelog/changes/048-built-in-exercise-videos.xml"/>
+
 </databaseChangeLog>

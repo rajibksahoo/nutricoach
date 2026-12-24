@@ -231,6 +231,9 @@ class WorkoutLoggingIntegrationTest extends AbstractIntegrationTest {
         assertThat(ids).hasSizeGreaterThan(150);
         List<String> withoutText = JsonPath.read(body, "$.data[?(@.builtIn == true && @.description == null)].id");
         assertThat(withoutText).isEmpty();
+        List<String> videos = JsonPath.read(body, "$.data[?(@.builtIn == true)].videoUrl");
+        assertThat(videos).hasSameSizeAs(ids)
+                .allSatisfy(url -> assertThat(url).matches("https://www\\.youtube\\.com/watch\\?v=[\\w-]{11}"));
         String builtIn = ids.getFirst();
 
         mockMvc.perform(auth(get("/api/v1/library/exercises/{id}", builtIn), coachJwt)).andExpect(status().isOk())
