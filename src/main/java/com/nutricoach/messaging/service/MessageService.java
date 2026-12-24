@@ -4,6 +4,8 @@ import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.messaging.dto.AttachmentUploadResponse;
+import com.nutricoach.messaging.dto.BroadcastRequest;
+import com.nutricoach.messaging.dto.BroadcastResponse;
 import com.nutricoach.messaging.dto.ConversationSummaryResponse;
 import com.nutricoach.messaging.dto.MessageResponse;
 import com.nutricoach.messaging.dto.SendMessageRequest;
@@ -20,6 +22,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -85,6 +88,35 @@ public class MessageService {
     }
 
     /**
+     * Sends one message to several clients, each in their own chat: nobody sees who else got it.
+     * All of them or none, so a coach never has to work out who was missed.
+     */
+    @Transactional
+    public BroadcastResponse broadcast(UUID coachId, BroadcastRequest request) {
+        List<Client> clients = clientRepository.findByCoachIdAndDeletedAtIsNull(coachId).stream()
+                .filter(client -> request.clientIds().contains(client.getId()))
+                .toList();
+        if (clients.size() != request.clientIds().size()) {
+            throw NutriCoachException.notFound("Client not found");
+        }
+        Set<UUID> hadUnreadBefore = messageRepository.findClientsWithUnreadCoachMessages(coachId);
+
+        String content = request.content().strip();
+        messageRepository.saveAll(clients.stream()
+                .map(client -> Message.builder()
+                        .coachId(coachId)
+                        .clientId(client.getId())
+                        .senderType(Message.SenderType.COACH)
+                        .content(content.replace("{name}", firstName(client)))
+                        .build())
+                .toList());
+
+        clients.forEach(client ->
+                messageNotifier.notifyClient(coachId, client.getId(), hadUnreadBefore.contains(client.getId())));
+        return new BroadcastResponse(clients.size());
+    }
+
+    /**
      * Client opens their thread: fetch messages + mark coach's messages as read.
      *
      * @param after only messages sent later than this, or null for the whole thread
@@ -136,6 +168,10 @@ public class MessageService {
             throw NutriCoachException.badRequest("Write a message or attach a file");
         }
         return toResponse(messageRepository.save(message));
+    }
+
+    private static String firstName(Client client) {
+        return client.getName().strip().split("\\s+")[0];
     }
 
     private MessageResponse toResponse(Message message) {

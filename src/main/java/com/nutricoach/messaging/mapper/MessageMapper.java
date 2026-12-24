@@ -1,7 +1,9 @@
 package com.nutricoach.messaging.mapper;
 
 import com.nutricoach.messaging.dto.MessageResponse;
+import com.nutricoach.messaging.dto.SavedReplyResponse;
 import com.nutricoach.messaging.entity.Message;
+import com.nutricoach.messaging.entity.SavedReply;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -12,4 +14,6 @@ public interface MessageMapper {
     @Mapping(target = "sentAt", source = "message.createdAt")
     @Mapping(target = "attachment", source = "attachment")
     MessageResponse toResponse(Message message, MessageResponse.Attachment attachment);
+
+    SavedReplyResponse toResponse(SavedReply reply);
 }

@@ -350,12 +350,16 @@ three repos. Clients pay the coach's own UPI ID; the coach confirms by hand and 
 themselves. Design and limits: `docs/designs/2026-12-24-client-payments.md`. No real UPI app has been
 tried yet, and the new WhatsApp template needs approval (GO-LIVE §1.6).
 
+**Coach app on a phone, group messages and saved replies (14, 15, 21): built 2026-12-24** on
+`feat/coach-on-phone` in the backend and web repos. Design and limits:
+`docs/designs/2026-12-24-coach-on-phone.md`. Never tried on a real iPhone or a real Android phone.
+
 ### Suggested order
 
 1. ~~Workout experience: 1 to 8.~~ Done, see above.
 2. ~~Check-ins and progress: 9 to 11.~~ Done, see above. Then 13 and 12, also done.
 3. ~~Client payments: 16.~~ Done, see above.
-4. Coach on a phone, installable portal: 14, 15 (next)
+4. ~~Coach on a phone: 14, 15, with 21.~~ Built, see above. Left: try 15 on a real iPhone.
 
 ### Must have
 
@@ -380,8 +384,8 @@ tried yet, and the new WhatsApp template needs approval (GO-LIVE §1.6).
 
 - [x] **12. Photos, videos and voice notes in chat.** Videos up to 100 MB, voice notes up to 5 minutes.
 - [x] **13. Notifications.** Push, workout reminders, and an alert to the coach when a client writes. Android push needs a Firebase project.
-- [ ] **14. Coach dashboard on a phone.** The layout is fixed for desktop, and there is no coach app.
-- [ ] **15. iPhone access.** Mostly covered by 13: the portal and the coach app can be added to the Home Screen. Left: try it on a real iPhone. There is no iOS app.
+- [x] **14. Coach app on a phone.** Every coach screen fits a phone, with a bar at the bottom in place of the sidebar. Arrows replace dragging in the workout builder; the program planner has Copy and Paste.
+- [ ] **15. iPhone access.** Mostly covered by 13: the portal and the coach app can be added to the Home Screen. Room for the notch and home bar, and no zoom on fields. Left: try it on a real iPhone. There is no iOS app.
 
 **Money**
 
@@ -393,7 +397,7 @@ tried yet, and the new WhatsApp template needs approval (GO-LIVE §1.6).
 - [ ] **18.** Food swaps within a meal plan
 - [ ] **19.** Steps and sleep from Google Health, Apple Health and wearables
 - [ ] **20.** Automation: welcome sequence, scheduled messages
-- [ ] **21.** Broadcast messages and saved replies
+- [x] **21.** Broadcast messages and saved replies
 - [ ] **22.** Session booking with Google Calendar sync and session credits
 - [ ] **23.** Coach's logo and colours in the client app
 - [ ] **24.** Streaks, badges and workout ratings
