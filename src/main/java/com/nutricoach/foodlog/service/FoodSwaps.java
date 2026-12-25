@@ -57,9 +57,14 @@ final class FoodSwaps {
         return f.getDiet() != null && f.getDiet().compareTo(most) <= 0;
     }
 
-    /** "Rajma (dry)" is an ingredient. An egg is stored raw but counted in eggs, so it stays. */
+    /**
+     * "Rajma (dry)" is an ingredient. An egg is stored raw but counted in eggs, so it stays. Our own grains have a
+     * serving when they are ready to eat; the others are flour, or millet to cook.
+     */
     private static boolean uncooked(FoodItem f) {
-        return f.getServingUnit() == null && (f.getName().contains("(raw") || f.getName().contains("(dry"));
+        if (f.getServingUnit() == null && (f.getName().contains("(raw") || f.getName().contains("(dry"))) return true;
+        return f.getCoachId() == null && f.getCategory() == FoodItem.Category.GRAIN
+                && (f.getServingUnit() == null || f.getServingUnit().equals("tbsp"));
     }
 
     /** In calories, how differently they are spread over protein, carbs and fat. */

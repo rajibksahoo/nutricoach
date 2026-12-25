@@ -29,6 +29,8 @@ The paragraphs around this one describe the September decision.
 - [ ] Check the 40 drafted meals (amounts and recipes) on Library → Meals
 - [ ] Check the 62 meals added 2026-12-23 from the "60+ Flexible Dieting Recipes" book (Ekansh Taneja): dishes and
       amounts are from the book, the steps are ours, macros come from our foods
+- [ ] Check who can eat what (vegan, veg, egg, non-veg, Jain) on Library → Foods and Meals. The marks were drafted
+      2026-12-25 and decide which swaps a vegetarian or Jain client is offered
 
 **What it does not mean:** nutrition is not dropped. The per-client meal plan
 builder and AI generation stay, and they are a genuine differentiator against
@@ -387,8 +389,8 @@ During the beta, before the public launch:
 7. **Coach's logo and colours: 23**, together with the pricing change below.
 8. **Data export: 41.**
 
-After launch: 17 then 34, 42, 22, 43, 20. Move 22 up if the first coaches train people in person and sell session
-packs. Then 25 and 18. Wait until coaches ask: 19, 24, 26, 28, 29 and everything under "Later".
+After launch: 42, 22, 43. Move 22 up if the first coaches train people in person and sell session packs. Wait until
+coaches ask: 26, 29 and everything under "Later". Built 2026-12-26, ahead of this order: 17, 18, 19, 20, 24, 25, 28, 34.
 
 **Pricing, with 23:** every feature on every plan, with a monthly AI allowance that grows with the plan. Today AI is
 blocked on Starter, so the coaches most likely to try the product never see it.
@@ -438,20 +440,20 @@ outweigh this list.
 - [ ] **33. AI program builder.** The coach types or pastes a plan in their own words and gets a program to correct. (Was: a workout from pasted text.)
 - [ ] **40. AI check-in summary and draft reply.** Inside check-in review; the coach edits and sends. Needs 36.
 - [ ] **41. Data export.** A coach can take their clients and history with them.
-- [ ] **17.** Food logging by clients: tick off planned meals first, then a full food diary (client Food Journal tab is a hidden stub)
-- [ ] **18.** Food swaps within a meal plan
-- [ ] **19.** Steps and sleep from Google Health, Apple Health and wearables
-- [ ] **20.** Automation: welcome sequence, scheduled messages
+- [x] **17. Food logging by clients.** Tick off planned meals, add anything else by search or by typing it in. The coach sees each day against the plan in the Food Journal tab. Web portal and Android.
+- [x] **18. Food swaps.** The client swaps a planned food for a similar one with about the same calories, for that day only. Foods without a diet mark are never offered to a client with a diet restriction. Allergies are only a reminder.
+- [x] **19. Steps and sleep** from Health Connect, on Android only. Read when the app opens; they fill in matching habits. No iPhone: a web page cannot read Apple Health.
+- [x] **20. Welcome series and scheduled messages.** The series counts from the client's first sign-in and is off until the coach turns it on. "Send later" sits in the inbox.
 - [x] **21.** Broadcast messages and saved replies
 - [ ] **22.** Session booking with Google Calendar sync and session credits
 - [ ] **23.** Coach's logo and colours in the client app
-- [ ] **24.** Streaks, badges and workout ratings
-- [ ] **25.** %1RM targets and automatic progression (needs 2)
+- [x] **24. Streaks, badges and workout ratings.** Weeks in a row with a workout, six badges, and 1 to 5 stars with a note after a workout.
+- [x] **25. Weights from the client's max, and automatic progression.** "75% of max" shows each client their own kg. An exercise can also go up by a set amount once every set reached its target.
 - [ ] **26.** Custom metrics beyond weight, body fat, waist, chest and hip
 - [x] **27.** Bulk client import and client groups
-- [ ] **28.** PDF export of plans
+- [x] **28. Printing plans.** A clean page for meal plans, workouts and programs; the browser saves it as a PDF.
 - [ ] **29.** Hindi and regional languages in the app
-- [ ] **34.** AI meal photo and barcode scanning (after 17)
+- [x] **34. Food from a photo or a barcode.** The client agrees once, the photo goes to OpenAI and is not kept, and they correct the guess before saving. 10 photos a day per client. Barcodes come from Open Food Facts, which has few Indian products. Accuracy has never been checked with a real key, see `GO-LIVE.md` §4.
 - [ ] **42.** Public page for a coach, to share on Instagram and WhatsApp
 - [ ] **43.** Logging sets by voice
 

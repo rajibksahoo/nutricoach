@@ -83,6 +83,11 @@ The web portal covers clients at launch, so this can follow later. It needs a
 signing key and a Google Play developer account, and a release build
 refuses to run without `-PnutricoachApiUrl=https://your-api-host/`.
 
+The app reads steps and sleep from Health Connect, so Google Play asks two extra things before it
+accepts a release: fill in the **Health apps declaration** in the Play Console (steps and sleep,
+read only, shown to the client and their coach, and used to fill in habits), and link a privacy policy
+that covers them. `/privacy` has that text; have the lawyer in §1.2 read it.
+
 ### 1.6 WhatsApp templates must be approved
 
 WhatsApp only lets a business start a conversation with a pre-approved template.
@@ -152,6 +157,8 @@ SENTRY_ENVIRONMENT              # defaults to "production"
 VAPID_PUBLIC_KEY  VAPID_PRIVATE_KEY   # browser notifications, see §1.7
 VAPID_SUBJECT                   # mailto: or https: address; defaults to PORTAL_URL
 FIREBASE_SERVICE_ACCOUNT        # Android notifications, see §1.7
+OPENAI_MODEL                    # defaults to gpt-6-luna; change it when OpenAI retires that model
+OPEN_FOOD_FACTS_USER_AGENT      # barcode lookups: "YourApp/1.0 (contact address)", they ask apps to say who they are
 ```
 
 Leave `MSG91_DEV_MODE` and `RAZORPAY_DEV_MODE` **unset** — both default to false.
@@ -241,6 +248,14 @@ These are not known failures. They are things nobody has ever seen work.
   this first after deploying: it is the retention loop.** Send yourself a portal
   invite, then look for `FAILED` rows in `notification_logs`. `SENT` means WATI
   accepted the message; only WATI's dashboard shows whether it was delivered.
+- **Food photos.** Local runs return a canned answer and send nothing. With a real key, try ten
+  plates you have weighed (dal, sabzi, biryani, a thali) before telling clients about it, and look at the
+  cost per photo in OpenAI's dashboard. The same key now runs meal plan generation on GPT-6 Luna, so generate a plan too.
+- **Barcode scanning with a camera.** Typing the number under the barcode was checked against the live
+  Open Food Facts; pointing a phone at a pack was not. Try the web portal and the Android app.
+- **Steps and sleep from a real phone.** On the emulator, which has no steps or sleep, only turning it on and
+  off was checked.
+- **Printed plans on paper.** Checked as a PDF from Chrome only.
 
 ---
 

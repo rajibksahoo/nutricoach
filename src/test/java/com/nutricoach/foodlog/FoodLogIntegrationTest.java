@@ -166,6 +166,14 @@ class FoodLogIntegrationTest extends AbstractIntegrationTest {
         call(HttpMethod.GET, LOG + "/swaps?mealItemId=" + items().getFirst(), raviJwt, null).andExpect(status().isNotFound());
     }
 
+    @Test
+    void swaps_forRoti_areReadyToEat_notFlourOrDryGrain() throws Exception {
+        diet("VEG");
+        options(items().getFirst()).andExpect(jsonPath("$.data.options[*].name", hasItem("Idli (steamed)")))
+                .andExpect(jsonPath("$.data.options[*].name", not(hasItem(containsString("Flour")))))
+                .andExpect(jsonPath("$.data.options[*].name", not(hasItem(containsString("Millet")))));
+    }
+
     /** A coach's own food without a mark could be anything. */
     @Test
     void swaps_leaveOutUnmarkedFoods_untilTheCoachSaysWhoCanEatThem() throws Exception {
