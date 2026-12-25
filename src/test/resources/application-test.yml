@@ -44,6 +44,8 @@ app:
       bucket: test-bucket
     access-key: local-test-key    # "local-" prefix → S3Service skips real AWS calls
     secret-key: local-test-secret
+  scheduled-messages:
+    cron: "-"                     # tests send due messages themselves
   portal-url: http://localhost:3000   # used by the client invite message
   push:                           # throwaway key pair, used nowhere else
     vapid-public-key: BEUCtTjFwWTBlJaauZvS3YLbHsyytrQ-Cm-kyY54pPb_kkTWI-PvNz4ROvAlUYXuW7vBgHoUv8nSwMYgRSBRsQ4

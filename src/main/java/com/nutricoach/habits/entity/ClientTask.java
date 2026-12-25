@@ -43,6 +43,11 @@ public class ClientTask extends BaseEntity {
     @Column(length = 20)
     private String unit;
 
+    /** The phone fills this habit in. Only with a target: steps, or hours of sleep. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "auto_source", length = 10)
+    private AutoSource autoSource;
+
     /** Tasks only. */
     @Column(name = "due_date")
     private LocalDate dueDate;
@@ -55,4 +60,6 @@ public class ClientTask extends BaseEntity {
     private Instant deletedAt;
 
     public enum Kind { HABIT, TASK }
+
+    public enum AutoSource { STEPS, SLEEP }
 }

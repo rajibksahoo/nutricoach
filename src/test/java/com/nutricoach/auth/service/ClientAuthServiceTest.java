@@ -34,6 +34,9 @@ class ClientAuthServiceTest {
     @Mock
     private RateLimiterService rateLimiterService;
 
+    @Mock
+    private com.nutricoach.messaging.service.ScheduledMessageService scheduledMessageService;
+
     @InjectMocks
     private ClientAuthService clientAuthService;
 

@@ -50,6 +50,10 @@ public class Coach extends BaseEntity {
     @Column(name = "trial_ends_at")
     private Instant trialEndsAt;
 
+    /** New clients get this coach's welcome messages. */
+    @Column(name = "welcome_series_on", nullable = false)
+    private boolean welcomeSeriesOn;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 

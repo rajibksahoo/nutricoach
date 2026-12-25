@@ -107,7 +107,7 @@ public class MessageService {
                         .coachId(coachId)
                         .clientId(client.getId())
                         .senderType(Message.SenderType.COACH)
-                        .content(content.replace("{name}", firstName(client)))
+                        .content(personal(content, client))
                         .build())
                 .toList());
 
@@ -170,8 +170,9 @@ public class MessageService {
         return toResponse(messageRepository.save(message));
     }
 
-    private static String firstName(Client client) {
-        return client.getName().strip().split("\\s+")[0];
+    /** {@code {name}} becomes the client's first name. */
+    static String personal(String content, Client client) {
+        return content.replace("{name}", client.getName().strip().split("\\s+")[0]);
     }
 
     private MessageResponse toResponse(Message message) {
