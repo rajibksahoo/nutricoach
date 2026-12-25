@@ -364,6 +364,9 @@ program or meal plan, so they no longer miss the check-in and habit reminders. D
 in all three repos. Design and limits: `docs/designs/2026-12-25-offline-workouts-and-swap.md`. Not tried on a real
 iPhone or a real Android phone.
 
+**Check-in review (36): built 2026-12-25** on `feat/check-in-review` in all three repos. Design and limits:
+`docs/designs/2026-12-25-check-in-review.md`. Changeset 051 adds two columns to `check_ins`.
+
 ### Suggested order (decided 2026-12-25)
 
 Replanned after reading the "2027 AI-Native Fitness Coaching App" deck. Its strongest ideas are workouts without
@@ -374,7 +377,7 @@ Before the first beta coaches:
 
 1. ~~Workouts without internet: 38.~~ Built, see above.
 2. ~~Exercise swap: 39.~~ Built, see above.
-3. **Check-in review: 36.** Checking in on clients is the coach's biggest weekly job.
+3. ~~Check-in review: 36.~~ Built, see above.
 
 During the beta, before the public launch:
 
@@ -430,7 +433,7 @@ outweigh this list.
 
 - [x] **38. Workouts without internet.** They open, can be logged and finished with no signal, and are sent later. Web portal and Android.
 - [x] **39. Exercise swap.** The client picks another exercise for the same muscles when a machine is taken or it hurts, and the coach sees what was done instead.
-- [ ] **36. Check-in review.** One queue of submitted check-ins with the answers, weight change, photos and workouts done. The coach replies and the next one opens. Today a submitted check-in never reaches the dashboard queue (only late ones do), and the client is not told about a reply.
+- [x] **36. Check-in review.** One queue of submitted check-ins with the answers, weight change, photos and workouts done. The coach replies and the next one opens. The client gets a notification about the reply, but not on WhatsApp.
 - [ ] **37. Clients who are slipping.** The dashboard points out missed workouts and clients who have gone quiet, with a message one tap away. Today only the client sees their missed workouts.
 - [ ] **33. AI program builder.** The coach types or pastes a plan in their own words and gets a program to correct. (Was: a workout from pasted text.)
 - [ ] **40. AI check-in summary and draft reply.** Inside check-in review; the coach edits and sends. Needs 36.

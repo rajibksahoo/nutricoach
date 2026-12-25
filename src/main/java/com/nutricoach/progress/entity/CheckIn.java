@@ -48,4 +48,12 @@ public class CheckIn extends BaseEntity {
     /** Answers to the coach's own check-in questions. Null when there were none. */
     @JdbcTypeCode(SqlTypes.JSON)
     private List<FormAnswer> answers;
+
+    /** False when the coach typed it in. */
+    @Column(name = "sent_by_client", nullable = false)
+    private boolean sentByClient;
+
+    /** When the coach replied or marked it as done. Only means something for one sent by the client. */
+    @Column(name = "reviewed_at")
+    private java.time.Instant reviewedAt;
 }

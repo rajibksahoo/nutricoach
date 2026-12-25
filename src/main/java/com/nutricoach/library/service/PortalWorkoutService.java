@@ -12,6 +12,8 @@ import com.nutricoach.library.dto.WorkoutSessionResponse;
 import com.nutricoach.library.dto.WorkoutSessionResponse.SessionExercise;
 import com.nutricoach.library.dto.WorkoutSessionResponse.SessionSection;
 import com.nutricoach.library.dto.WorkoutSessionResponse.SwapOption;
+import com.nutricoach.library.dto.WorkoutsDoneResponse;
+import com.nutricoach.library.dto.WorkoutsDoneResponse.Missed;
 import com.nutricoach.library.entity.ClientProgramAssignment;
 import com.nutricoach.library.entity.ClientWorkoutAssignment;
 import com.nutricoach.library.entity.ClientWorkoutCompletion;
@@ -108,6 +110,22 @@ public class PortalWorkoutService {
         return describe(slots(clientId, coachId, today.minusDays(MISSED_DAYS), today.minusDays(1)), clientId, coachId)
                 .stream().filter(w -> !w.completed())
                 .sorted(Comparator.comparing(ClientScheduledWorkoutResponse::date).reversed()).toList();
+    }
+
+    /** What the client got done of what was planned, both dates included. One for today that is still open is not missed yet. */
+    @Transactional(readOnly = true)
+    public WorkoutsDoneResponse doneBetween(UUID clientId, UUID coachId, LocalDate from, LocalDate to) {
+        LocalDate today = today();
+        List<ClientScheduledWorkoutResponse> planned = describe(slots(clientId, coachId, from, to), clientId, coachId)
+                .stream().filter(w -> w.completed() || w.date().isBefore(today)).toList();
+        List<Missed> missed = planned.stream().filter(w -> !w.completed())
+                .map(w -> new Missed(w.workoutName(), w.date())).toList();
+        Set<PlannedWorkout> listed = planned.stream()
+                .map(w -> new PlannedWorkout(w.workoutId(), w.date())).collect(Collectors.toSet());
+        long extra = completionRepository.findByCoachIdAndClientIdAndDeletedAtIsNull(coachId, clientId).stream()
+                .filter(c -> !c.getWorkoutDate().isBefore(from) && !c.getWorkoutDate().isAfter(to))
+                .filter(c -> !listed.contains(new PlannedWorkout(c.getWorkoutId(), c.getWorkoutDate()))).count();
+        return new WorkoutsDoneResponse(planned.size(), planned.size() - missed.size(), (int) extra, missed);
     }
 
     /**
