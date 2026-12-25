@@ -6,7 +6,6 @@ import com.nutricoach.ai.entity.AiJob;
 import com.nutricoach.ai.repository.AiJobRepository;
 import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;
-import com.nutricoach.common.config.OpenAiProperties;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.plans.entity.FoodItem;
 import com.nutricoach.plans.entity.Meal;
@@ -18,34 +17,27 @@ import com.nutricoach.plans.repository.MealItemRepository;
 import com.nutricoach.plans.repository.MealPlanDayRepository;
 import com.nutricoach.plans.repository.MealPlanRepository;
 import com.nutricoach.plans.repository.MealRepository;
+import com.nutricoach.plans.service.FoodNames;
 import com.nutricoach.plans.service.MealPlanService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@EnableConfigurationProperties(OpenAiProperties.class)
 public class AiMealPlanService {
-
-    private static final String OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 
     /**
      * Returned instead of calling OpenAI when the API key starts with "local-".
@@ -139,7 +131,7 @@ public class AiMealPlanService {
     private final MealItemRepository mealItemRepository;
     private final FoodItemRepository foodItemRepository;
     private final MealPlanService mealPlanService;
-    private final OpenAiProperties openAiProperties;
+    private final OpenAiClient openAi;
     private final ObjectMapper objectMapper;
 
     /**
@@ -233,7 +225,7 @@ public class AiMealPlanService {
      * the coach knows what to review.
      */
     private PersistResult persistDays(JsonNode root, UUID planId, UUID coachId) {
-        Map<String, FoodItem> foodsByName = buildFoodIndex(coachId);
+        FoodNames foods = FoodNames.of(foodItemRepository.findAvailableTo(coachId));
 
         int dayCount = 0, mealCount = 0, itemCount = 0, unmatched = 0;
 
@@ -262,7 +254,7 @@ public class AiMealPlanService {
                     if (foodName.isEmpty()) continue;
 
                     BigDecimal grams = decimal(itemNode, "quantityGrams", BigDecimal.valueOf(100));
-                    FoodItem food = foodsByName.get(foodName.toLowerCase(Locale.ROOT));
+                    FoodItem food = foods.find(foodName);
 
                     MealItem.MealItemBuilder item = MealItem.builder()
                             .mealId(meal.getId())
@@ -297,43 +289,6 @@ public class AiMealPlanService {
         return new PersistResult(dayCount, mealCount, itemCount, unmatched);
     }
 
-    /**
-     * Lookup keys for the curated food list, aliases included.
-     *
-     * <p>Seeded names carry qualifiers a model never writes: "Idli (steamed)",
-     * "Poha (cooked)", "Chapati / Roti (cooked)". Matching on the full string
-     * alone would miss nearly every generated item and push it into the
-     * unmatched pile, wasting the macros we already hold. So each food is
-     * indexed under its full name, its name minus any parenthetical, and each
-     * "/"-separated alternative.
-     *
-     * <p>Aliases collide: "Poha" matches both "Poha (cooked)" at 130 kcal and
-     * "Poha (dry, flattened rice)" at 356 kcal. Iterating in name order and
-     * keeping the first writer makes the winner deterministic instead of
-     * dependent on row order, and happens to favour the cooked form, which is
-     * what a meal plan means. The coach can still correct the item.
-     */
-    private Map<String, FoodItem> buildFoodIndex(UUID coachId) {
-        Map<String, FoodItem> index = new HashMap<>();
-        List<FoodItem> foods = new ArrayList<>(foodItemRepository.findAvailableTo(coachId));
-        foods.sort(Comparator.comparing(FoodItem::getName, String.CASE_INSENSITIVE_ORDER));
-        for (FoodItem food : foods) {
-            String full = food.getName().toLowerCase(Locale.ROOT).trim();
-            index.putIfAbsent(full, food);
-
-            String base = full;
-            int paren = base.indexOf('(');
-            if (paren > 0) base = base.substring(0, paren).trim();
-            if (!base.isEmpty()) index.putIfAbsent(base, food);
-
-            for (String alias : base.split("/")) {
-                String a = alias.trim();
-                if (!a.isEmpty()) index.putIfAbsent(a, food);
-            }
-        }
-        return index;
-    }
-
     /** Maps the free-text meal name onto the stored enum. */
     private static Meal.MealType mealTypeOf(String mealName) {
         String n = mealName.toLowerCase(Locale.ROOT);
@@ -352,10 +307,8 @@ public class AiMealPlanService {
 
     // ── Private helpers ───────────────────────────────────────────────────────
 
-    private String callOpenAi(Client client) throws Exception {
-        String apiKey = openAiProperties.getApiKey();
-
-        if (apiKey != null && apiKey.startsWith("local-")) {
+    private String callOpenAi(Client client) {
+        if (openAi.isStub()) {
             log.debug("AiMealPlanService: using local stub response (apiKey starts with 'local-')");
             return LOCAL_STUB_RESPONSE;
         }
@@ -370,7 +323,6 @@ public class AiMealPlanService {
 
         String userPrompt = String.format("""
                 Create a 7-day meal plan for a client with these details:
-                - Name: %s
                 - Goal: %s
                 - Dietary preference: %s
                 - Activity level: %s
@@ -385,29 +337,9 @@ public class AiMealPlanService {
                 we do not stock has no other source of macros.
 
                 Use common Indian foods. Include Breakfast, Lunch, Evening Snack, and Dinner for each day.""",
-                client.getName(), goal, dietaryPref, activityLevel, healthConditions, allergies, goal);
+                goal, dietaryPref, activityLevel, healthConditions, allergies, goal);
 
-        Map<String, Object> requestBody = Map.of(
-                "model", "gpt-4o",
-                "messages", List.of(
-                        Map.of("role", "system", "content", systemPrompt),
-                        Map.of("role", "user", "content", userPrompt)
-                ),
-                "max_tokens", 4000
-        );
-
-        RestClient restClient = RestClient.create();
-
-        String responseBody = restClient.post()
-                .uri(OPENAI_URL)
-                .header("Authorization", "Bearer " + apiKey)
-                .header("Content-Type", "application/json")
-                .body(requestBody)
-                .retrieve()
-                .body(String.class);
-
-        JsonNode responseNode = objectMapper.readTree(responseBody);
-        return responseNode.path("choices").get(0).path("message").path("content").asText();
+        return openAi.json(systemPrompt, userPrompt, Duration.ofMinutes(3));
     }
 
     private String formatList(List<String> items) {

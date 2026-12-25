@@ -39,8 +39,18 @@ public record SaveFoodItemRequest(
 
         @DecimalMin(value = "0.5", message = "Serving weight must be at least 0.5 g")
         @DecimalMax(value = "5000", message = "Serving weight must be 5,000 g or less")
-        BigDecimal servingGrams
+        BigDecimal servingGrams,
+
+        /** Optional. Without it the food is not suggested to clients who follow a diet. */
+        FoodItem.Diet diet,
+
+        Boolean jain
 ) {
+    @AssertTrue(message = "A food with egg, meat or fish cannot be Jain")
+    public boolean isDietPossible() {
+        return !Boolean.TRUE.equals(jain) || diet == FoodItem.Diet.VEGAN || diet == FoodItem.Diet.VEG;
+    }
+
     @AssertTrue(message = "A serving needs both a name and a weight in grams")
     public boolean isServingComplete() {
         return (servingUnit == null || servingUnit.isBlank()) == (servingGrams == null);

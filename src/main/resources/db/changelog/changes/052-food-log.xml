@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- Who can eat a food. Null means nobody said, and it is then not offered to clients with a diet. -->
+    <changeSet id="052-food-diet" author="nutricoach">
+        <addColumn tableName="food_items">
+            <column name="diet" type="varchar(10)"/>
+            <column name="jain" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql>
+            ALTER TABLE food_items ADD CONSTRAINT chk_food_items_diet
+                CHECK (diet IN ('VEGAN', 'VEG', 'EGG', 'NON_VEG'));
+            UPDATE food_items SET diet = 'EGG', jain = FALSE WHERE coach_id IS NULL AND NOT is_meal AND name IN (
+                'Egg (whole, raw)', 'Egg White', 'Light Mayonnaise');
+            UPDATE food_items SET diet = 'NON_VEG', jain = FALSE WHERE coach_id IS NULL AND NOT is_meal AND name IN (
+                'Chicken Breast (cooked)', 'Chicken Breast (raw)', 'Chicken Mince (raw)',
+                'Chicken Thigh (cooked)', 'Mutton Mince (raw)', 'Pomfret Fish (cooked)', 'Prawns (raw)',
+                'Rohu Fish (cooked)', 'Tuna (raw)');
+            UPDATE food_items SET diet = 'VEG', jain = FALSE WHERE coach_id IS NULL AND NOT is_meal AND name IN (
+                'Brown Bread (whole wheat)', 'Burger Bun', 'Cheddar Cheese', 'Dhokla (steamed)', 'Honey',
+                'Mozzarella Cheese', 'Pizza Sauce', 'Sarson Ka Saag (cooked)', 'Thepla', 'Upma (cooked)',
+                'Whey Protein Powder');
+            UPDATE food_items SET diet = 'VEG', jain = TRUE WHERE coach_id IS NULL AND NOT is_meal AND name IN (
+                'Butter', 'Chapati / Roti (cooked)', 'Curd / Yogurt (full fat)', 'Dal Baati (baked)',
+                'Full Cream Milk (cow)', 'Ghee (clarified butter)', 'Greek Yogurt / Hung Curd (low fat)',
+                'Low-Fat Curd', 'Makhana (Fox Nuts, roasted)', 'Paneer (full fat)', 'Paneer (low fat)',
+                'Pasta (dry)', 'Puran Poli', 'Skimmed Milk', 'Toned Milk');
+            UPDATE food_items SET diet = 'VEGAN', jain = FALSE WHERE coach_id IS NULL AND NOT is_meal AND name IN (
+                'Beetroot (boiled)', 'Brinjal / Eggplant', 'Carrot', 'Garam Masala / Mixed Spice Powder',
+                'Garlic', 'Ginger', 'Mushroom (Button)', 'Onion', 'Onion Powder', 'Poha (cooked)',
+                'Potato', 'Sambar (cooked)', 'Sweet Potato (Shakarkandi)', 'Tomato Ketchup');
+            UPDATE food_items SET diet = 'VEGAN', jain = TRUE WHERE coach_id IS NULL AND NOT is_meal AND name IN (
+                'Almond Milk (unsweetened)', 'Almonds (Badam)', 'Amaranth / Rajgira', 'Apple',
+                'Apple Juice (unsweetened)', 'Bajra (Pearl Millet)', 'Banana', 'Basmati Rice (cooked)',
+                'Basmati Rice (raw)', 'Besan (Chickpea Flour)', 'Bitter Gourd (Karela)',
+                'Bottle Gourd (Lauki)', 'Brown Rice (cooked)', 'Cabbage', 'Capsicum / Bell Pepper',
+                'Cardamom Powder (Elaichi)', 'Cashews (Kaju)', 'Cauliflower (Gobi)', 'Chana Dal (cooked)',
+                'Chia Seeds', 'Chickoo / Sapodilla', 'Chickpeas / Kabuli Chana (cooked)',
+                'Cocoa Powder (unsweetened)', 'Coconut (fresh, grated)', 'Coconut Oil',
+                'Coconut Water (tender)', 'Coriander Leaves', 'Coriander Powder (Dhania)',
+                'Corn Flour (starch)', 'Cucumber', 'Cumin Seeds (Jeera)', 'Daliya / Broken Wheat',
+                'Dates (Khajoor)', 'Drumstick (Moringa/Sahjan)', 'Fenugreek Leaves (Methi)',
+                'Flaxseeds (Alsi)', 'Grapes (Angoor)', 'Green Beans (French Beans)', 'Green Chilli',
+                'Green Peas (Matar)', 'Green Tea (brewed)', 'Groundnuts / Peanuts (roasted)',
+                'Guava (Amrood)', 'Idli (steamed)', 'Jowar (Sorghum)', 'Kasuri Methi (dry)',
+                'Ker Sangri (dry)', 'Lemon Juice', 'Lettuce', 'Maida (Refined Flour)', 'Makki Ki Roti',
+                'Mango (Alphonso)', 'Masoor Dal (cooked)', 'Matki / Moth Beans (cooked)',
+                'Moong Dal (cooked)', 'Moong Dal (dry)', 'Moong Sprouts (raw)', 'Mustard Oil',
+                'Mustard Seeds (Rai)', 'Oats', 'Okra (Bhindi)', 'Olive Oil', 'Orange (Santra)', 'Papaya',
+                'Peanut Butter', 'Pistachios (Pista)', 'Plain Dosa (cooked)', 'Poha (dry, flattened rice)',
+                'Pomegranate (Anar)', 'Pumpkin (Kaddu)', 'Ragi (Finger Millet)',
+                'Rajma / Kidney Beans (cooked)', 'Rajma / Kidney Beans (dry)', 'Red Chilli Powder',
+                'Rice Flour', 'Roasted Chana (whole)', 'Rose Syrup', 'Sabudana (Tapioca Pearls)',
+                'Sooji / Rava (Semolina)', 'Soy Sauce', 'Soya Chunks (dry)', 'Spinach (Palak)',
+                'Strawberry', 'Sweet Corn (boiled)', 'Tofu (firm)', 'Tomato', 'Tomato Powder',
+                'Toor Dal (cooked)', 'Turmeric Powder (Haldi)', 'Urad Dal (cooked)', 'Urad Dal (dry)',
+                'Walnuts (Akhrot)', 'Watermelon (Tarbooz)', 'Whole Wheat Flour (Atta)');
+            -- A meal is as strict as its least strict ingredient, and unknown if any of them is.
+            UPDATE food_items m SET diet = i.diet, jain = i.jain
+            FROM (SELECT r.meal_id, bool_and(f.jain) AS jain,
+                         CASE WHEN bool_or(f.diet IS NULL) THEN NULL
+                              WHEN bool_or(f.diet = 'NON_VEG') THEN 'NON_VEG'
+                              WHEN bool_or(f.diet = 'EGG') THEN 'EGG'
+                              WHEN bool_or(f.diet = 'VEG') THEN 'VEG' ELSE 'VEGAN' END AS diet
+                  FROM food_item_ingredients r JOIN food_items f ON f.id = r.food_item_id
+                  GROUP BY r.meal_id) i
+            WHERE m.is_meal AND m.id = i.meal_id;
+        </sql>
+        <rollback>
+            <dropColumn tableName="food_items" columnName="jain"/>
+            <dropColumn tableName="food_items" columnName="diet"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="052-food-logs" author="nutricoach">
+        <createTable tableName="client_food_logs">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="coach_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_client_food_logs_coach" references="coaches(id)"/>
+            </column>
+            <column name="client_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="fk_client_food_logs_client" references="clients(id)"/>
+            </column>
+            <column name="log_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="meal_type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source" type="varchar(10)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- No foreign key: saving a plan replaces its items, and what was eaten stays. -->
+            <column name="meal_item_id" type="uuid"/>
+            <column name="planned_name" type="varchar(200)"/>
+            <column name="food_item_id" type="uuid">
+                <constraints foreignKeyName="fk_client_food_logs_food" references="food_items(id)"/>
+            </column>
+            <column name="name" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity_grams" type="numeric(7,2)"/>
+            <column name="serving_quantity" type="numeric(6,2)"/>
+            <column name="serving_unit" type="varchar(30)"/>
+            <column name="calories" type="int"/>
+            <column name="protein_g" type="numeric(6,2)"/>
+            <column name="carbs_g" type="numeric(6,2)"/>
+            <column name="fat_g" type="numeric(6,2)"/>
+            <column name="deleted_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql>
+            ALTER TABLE client_food_logs ADD CONSTRAINT chk_client_food_logs_source
+                CHECK (source IN ('PLAN', 'SWAP', 'FOOD', 'PHOTO', 'BARCODE', 'CUSTOM'));
+            CREATE INDEX idx_client_food_logs_day ON client_food_logs (client_id, log_date) WHERE deleted_at IS NULL;
+            -- A second tap on the same planned food must not count it twice.
+            CREATE UNIQUE INDEX uq_client_food_logs_item ON client_food_logs (client_id, log_date, meal_item_id)
+                WHERE meal_item_id IS NOT NULL AND deleted_at IS NULL;
+        </sql>
+        <rollback>
+            <dropTable tableName="client_food_logs"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="052-food-photos" author="nutricoach">
+        <addColumn tableName="clients">
+            <column name="food_photo_consent_at" type="timestamptz"/>
+        </addColumn>
+        <sql>
+            ALTER TABLE ai_jobs DROP CONSTRAINT IF EXISTS chk_ai_jobs_type;
+            ALTER TABLE ai_jobs ADD CONSTRAINT chk_ai_jobs_type
+                CHECK (job_type IN ('MEAL_PLAN_GENERATION', 'FOOD_PHOTO'));
+        </sql>
+        <rollback>
+            <sql>
+                DELETE FROM ai_jobs WHERE job_type = 'FOOD_PHOTO';
+                ALTER TABLE ai_jobs DROP CONSTRAINT IF EXISTS chk_ai_jobs_type;
+                ALTER TABLE ai_jobs ADD CONSTRAINT chk_ai_jobs_type CHECK (job_type = 'MEAL_PLAN_GENERATION');
+            </sql>
+            <dropColumn tableName="clients" columnName="food_photo_consent_at"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

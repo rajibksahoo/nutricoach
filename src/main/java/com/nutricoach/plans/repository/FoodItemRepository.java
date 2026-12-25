@@ -41,6 +41,12 @@ public interface FoodItemRepository extends JpaRepository<FoodItem, UUID> {
     @Query("SELECT f FROM FoodItem f WHERE f.id IN :ids AND (f.coachId IS NULL OR f.coachId = :coachId)")
     List<FoodItem> findUsableInPlans(@Param("ids") Collection<UUID> ids, @Param("coachId") UUID coachId);
 
+    /** Foods and meals, for clients to log. {@code query} must not be null, see {@link #search}. */
+    @Query("SELECT f FROM FoodItem f WHERE (f.coachId IS NULL OR f.coachId = :coachId) AND f.deletedAt IS NULL AND " +
+           "(LOWER(f.name) LIKE LOWER(CONCAT('%', :query, '%')) " +
+           "   OR LOWER(f.nameHindi) LIKE LOWER(CONCAT('%', :query, '%')))")
+    List<FoodItem> searchWithMeals(@Param("coachId") UUID coachId, @Param("query") String query);
+
     Optional<FoodItem> findByIdAndCoachIdAndDeletedAtIsNull(UUID id, UUID coachId);
 
     List<FoodItem> findByCoachIdAndMealFalseAndNameIgnoreCaseAndDeletedAtIsNull(UUID coachId, String name);

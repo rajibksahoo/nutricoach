@@ -2,6 +2,12 @@ spring:
   application:
     name: nutricoach
 
+  # Photos of food. The apps shrink them first, so this is only a ceiling.
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
   datasource:
     url: ${DATABASE_URL}
     username: ${DATABASE_USERNAME}
@@ -93,6 +99,13 @@ app:
 
   openai:
     api-key: ${OPENAI_API_KEY}
+    # OpenAI retires models with a few months' notice: https://developers.openai.com/api/docs/deprecations
+    model: ${OPENAI_MODEL:gpt-6-luna}
+
+  # Barcodes. They ask apps to say who they are: "AppName/1.0 (contact address)"
+  open-food-facts:
+    url: https://world.openfoodfacts.org
+    user-agent: ${OPEN_FOOD_FACTS_USER_AGENT:FoodLookup/1.0}
 
 # Error monitoring. An empty DSN disables Sentry entirely, which is what keeps
 # local dev and the test suite silent — there is no dev-mode flag to get wrong.

@@ -82,6 +82,10 @@ public class Client extends BaseEntity {
     @Column(name = "first_signed_in_at")
     private Instant firstSignedInAt;
 
+    /** When the client agreed to have photos of their food sent to our AI provider. */
+    @Column(name = "food_photo_consent_at")
+    private Instant foodPhotoConsentAt;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 

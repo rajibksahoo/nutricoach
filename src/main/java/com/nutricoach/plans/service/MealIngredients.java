@@ -8,6 +8,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -45,6 +46,12 @@ record MealIngredients(List<Line> lines) {
     /** One macro per 100 g of the finished meal. */
     BigDecimal per100g(Function<FoodItem, BigDecimal> per100g) {
         return total(per100g).multiply(HUNDRED).divide(grams(), 2, RoundingMode.HALF_UP);
+    }
+
+    /** As strict as the least strict ingredient, and unknown if any of them is. */
+    FoodItem.Diet diet() {
+        List<FoodItem.Diet> diets = lines.stream().map(l -> l.food().getDiet()).toList();
+        return diets.contains(null) ? null : Collections.max(diets);
     }
 
     List<MealIngredient> toDto() {

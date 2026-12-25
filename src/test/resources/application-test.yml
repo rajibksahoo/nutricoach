@@ -49,5 +49,8 @@ app:
     vapid-public-key: BEUCtTjFwWTBlJaauZvS3YLbHsyytrQ-Cm-kyY54pPb_kkTWI-PvNz4ROvAlUYXuW7vBgHoUv8nSwMYgRSBRsQ4
     vapid-private-key: bAAYjoET1oGo0nPLvd_lJXsrNOObbzySC5-WzavsvBI
     vapid-subject: mailto:test@example.com
+  open-food-facts:                # never reached: tests replace the client
+    url: http://localhost:1
+    user-agent: test
   openai:
     api-key: local-test-key       # "local-" prefix → AiMealPlanService uses stub response

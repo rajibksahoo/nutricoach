@@ -128,4 +128,7 @@
     <!-- Who sent a check-in, and whether the coach has dealt with it -->
     <include file="db/changelog/changes/051-check-in-review.xml"/>
 
+    <!-- What clients eat, and who can eat which food -->
+    <include file="db/changelog/changes/052-food-log.xml"/>
+
 </databaseChangeLog>

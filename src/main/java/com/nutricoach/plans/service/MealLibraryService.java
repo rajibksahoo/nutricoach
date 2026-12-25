@@ -114,6 +114,8 @@ public class MealLibraryService {
         meal.setCarbsPer100g(i.per100g(FoodItem::getCarbsPer100g));
         meal.setFatPer100g(i.per100g(FoodItem::getFatPer100g));
         meal.setFiberPer100g(i.per100g(FoodItem::getFiberPer100g));
+        meal.setDiet(i.diet());
+        meal.setJain(i.lines().stream().allMatch(l -> l.food().isJain()));
     }
 
     private static LibraryMealResponse toResponse(FoodItem meal, MealIngredients i) {
