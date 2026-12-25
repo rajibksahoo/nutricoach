@@ -360,24 +360,41 @@ message, a form or a habit. A new client now becomes `ACTIVE` when they first si
 program or meal plan, so they no longer miss the check-in and habit reminders. Design and limits:
 `docs/designs/2026-12-24-client-import-and-groups.md`.
 
-### Suggested order (decided 2026-12-24)
+**Workouts without internet and exercise swap (38, 39): built 2026-12-25** on `feat/offline-workouts-and-swap`
+in all three repos. Design and limits: `docs/designs/2026-12-25-offline-workouts-and-swap.md`. Not tried on a real
+iPhone or a real Android phone.
 
-Ranked by what saves the coach time and keeps their clients. 1 to 16 are done, except trying 15 on a real iPhone.
+### Suggested order (decided 2026-12-25)
 
-Before launch:
+Replanned after reading the "2027 AI-Native Fitness Coaching App" deck. Its strongest ideas are workouts without
+signal, swapping an exercise and AI that saves the coach time. Its React Native and Supabase stack is ignored: ours
+is built. 1 to 16, 21 and 27 are done, except trying 15 on a real iPhone.
 
-1. ~~Client import and groups: 27.~~ Built, see above.
-2. **Check-in review: 36.** Checking in on clients is the coach's biggest weekly job.
-3. **Clients who are slipping: 37.**
-4. **Welcome and scheduled messages: 20.**
+Before the first beta coaches:
 
-After launch: 17 (ticking off planned meals only), 23 (could also give the Enterprise plan a real benefit),
-22, 25, 18. Move 22 to the top if the first coaches train people in person and sell session packs.
+1. ~~Workouts without internet: 38.~~ Built, see above.
+2. ~~Exercise swap: 39.~~ Built, see above.
+3. **Check-in review: 36.** Checking in on clients is the coach's biggest weekly job.
 
-Wait until coaches ask: 19, 24, 26, 28, 29 and everything under "Later".
+During the beta, before the public launch:
 
-The evidence for this order is thin: software vendors' blogs and reviews. Show 36 to three to five trainers and
-ask what took the most time last week and why their last client left. Their answers outweigh this list.
+4. **AI program builder: 33.** Typed text first.
+5. **AI check-in summary and draft reply: 40.** Builds on 36.
+6. **Clients who are slipping: 37.**
+7. **Coach's logo and colours: 23**, together with the pricing change below.
+8. **Data export: 41.**
+
+After launch: 17 then 34, 42, 22, 43, 20. Move 22 up if the first coaches train people in person and sell session
+packs. Then 25 and 18. Wait until coaches ask: 19, 24, 26, 28, 29 and everything under "Later".
+
+**Pricing, with 23:** every feature on every plan, with a monthly AI allowance that grows with the plan. Today AI is
+blocked on Starter, so the coaches most likely to try the product never see it.
+
+**Start now, they take weeks of waiting:** the outside approvals and accounts in `GO-LIVE.md`.
+
+The evidence for this order is thin: one deck, software vendors' blogs and reviews. Show 36 to three to five trainers
+before building 4 to 8, and ask what took the most time last week and why their last client left. Their answers
+outweigh this list.
 
 ### Must have
 
@@ -411,8 +428,13 @@ ask what took the most time last week and why their last client left. Their answ
 
 ### Should have
 
+- [x] **38. Workouts without internet.** They open, can be logged and finished with no signal, and are sent later. Web portal and Android.
+- [x] **39. Exercise swap.** The client picks another exercise for the same muscles when a machine is taken or it hurts, and the coach sees what was done instead.
 - [ ] **36. Check-in review.** One queue of submitted check-ins with the answers, weight change, photos and workouts done. The coach replies and the next one opens. Today a submitted check-in never reaches the dashboard queue (only late ones do), and the client is not told about a reply.
 - [ ] **37. Clients who are slipping.** The dashboard points out missed workouts and clients who have gone quiet, with a message one tap away. Today only the client sees their missed workouts.
+- [ ] **33. AI program builder.** The coach types or pastes a plan in their own words and gets a program to correct. (Was: a workout from pasted text.)
+- [ ] **40. AI check-in summary and draft reply.** Inside check-in review; the coach edits and sends. Needs 36.
+- [ ] **41. Data export.** A coach can take their clients and history with them.
 - [ ] **17.** Food logging by clients: tick off planned meals first, then a full food diary (client Food Journal tab is a hidden stub)
 - [ ] **18.** Food swaps within a meal plan
 - [ ] **19.** Steps and sleep from Google Health, Apple Health and wearables
@@ -426,14 +448,15 @@ ask what took the most time last week and why their last client left. Their answ
 - [x] **27.** Bulk client import and client groups
 - [ ] **28.** PDF export of plans
 - [ ] **29.** Hindi and regional languages in the app
+- [ ] **34.** AI meal photo and barcode scanning (after 17)
+- [ ] **42.** Public page for a coach, to share on Instagram and WhatsApp
+- [ ] **43.** Logging sets by voice
 
 ### Later, only if paying coaches ask
 
 - [ ] **30.** Group chat, community forum, challenges and leaderboards
 - [ ] **31.** On-demand workout and video library
 - [ ] **32.** Team members and roles
-- [ ] **33.** AI workout builder that turns pasted text into a workout
-- [ ] **34.** AI meal photo and barcode scanning
 - [ ] **35.** White-label app, public API and coach marketplace
 
 ---

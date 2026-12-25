@@ -14,6 +14,11 @@ final class WorkoutTargets {
         if (ex.weight() != null && !ex.weight().isBlank() && ex.reps() != null) {
             return ex.weight() + " x " + ex.reps();
         }
+        return withoutWeight(ex);
+    }
+
+    /** For an exercise done instead: the coach's weight was meant for the planned one. */
+    static String withoutWeight(SectionExerciseResponse ex) {
         if (ex.reps() != null) return ex.reps() + " reps";
         if (ex.durationSeconds() != null) return ex.durationSeconds() + "s";
         return "—";

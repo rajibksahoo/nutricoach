@@ -11,6 +11,7 @@ import com.nutricoach.library.dto.WorkoutResponse;
 import com.nutricoach.library.dto.WorkoutSessionResponse;
 import com.nutricoach.library.dto.WorkoutSessionResponse.SessionExercise;
 import com.nutricoach.library.dto.WorkoutSessionResponse.SessionSection;
+import com.nutricoach.library.dto.WorkoutSessionResponse.SwapOption;
 import com.nutricoach.library.entity.ClientProgramAssignment;
 import com.nutricoach.library.entity.ClientWorkoutAssignment;
 import com.nutricoach.library.entity.ClientWorkoutCompletion;
@@ -38,8 +39,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -132,12 +135,16 @@ public class PortalWorkoutService {
         Slot slot = requireSlot(clientId, coachId, workoutId, date, completion.isPresent());
         WorkoutResponse workout = requireWorkout(workoutId, coachId);
 
-        List<UUID> exerciseIds = workout.sections().stream().flatMap(s -> s.exercises().stream())
-                .map(SectionExerciseResponse::exerciseId).distinct().toList();
-        Map<UUID, Exercise> exercises = exerciseRepository.findAllById(exerciseIds).stream()
-                .collect(Collectors.toMap(Exercise::getId, Function.identity()));
         Map<UUID, List<LoggedSetResponse>> logged = completion.map(workoutLogService::loggedByLine).orElse(Map.of());
-        Map<UUID, LastTime> lastTime = workoutLogService.lastTime(clientId, coachId, exerciseIds, date);
+        List<SectionExerciseResponse> lines = workout.sections().stream().flatMap(s -> s.exercises().stream()).toList();
+        Set<UUID> planned = lines.stream().map(SectionExerciseResponse::exerciseId).collect(Collectors.toSet());
+        Set<UUID> known = new HashSet<>(planned);
+        logged.values().forEach(sets -> sets.forEach(s -> known.add(s.exerciseId())));
+        Map<UUID, Exercise> exercises = exerciseRepository.findAllById(known).stream()
+                .collect(Collectors.toMap(Exercise::getId, Function.identity()));
+        Map<UUID, List<Exercise>> swaps = swaps(lines, logged, exercises, planned, coachId);
+        swaps.values().forEach(options -> options.forEach(e -> known.add(e.getId())));
+        Map<UUID, LastTime> lastTime = workoutLogService.lastTime(clientId, coachId, known, date);
 
         List<SessionSection> sections = workout.sections().stream().map(s -> new SessionSection(
                 s.name(), s.format(), WorkoutTargets.formatLabel(s), s.rounds(), s.durationSeconds(), s.description(),
@@ -150,12 +157,35 @@ public class PortalWorkoutService {
                             line.reps(), line.durationSeconds(), line.weight(), line.restSeconds(),
                             line.tempo(), line.rpe(),
                             logged.getOrDefault(line.id(), List.of()),
-                            last == null ? null : last.date(), last == null ? List.of() : last.sets());
+                            last == null ? null : last.date(), last == null ? List.of() : last.sets(),
+                            swaps.get(line.id()).stream().map(e -> toSwapOption(e, line, lastTime.get(e.getId()))).toList());
                 }).toList())).toList();
 
         return new WorkoutSessionResponse(workout.id(), workout.name(), workout.description(),
                 slot.program() == null ? null : slot.program().getName(), date, slot.notes(),
                 completion.isPresent(), sections);
+    }
+
+    /** For each line, what can be done instead. Anything the client already swapped in stays on the list. */
+    private Map<UUID, List<Exercise>> swaps(List<SectionExerciseResponse> lines, Map<UUID, List<LoggedSetResponse>> logged,
+                                            Map<UUID, Exercise> exercises, Set<UUID> planned, UUID coachId) {
+        List<Exercise> available = exerciseRepository.findAvailableTo(coachId);
+        return lines.stream().collect(Collectors.toMap(SectionExerciseResponse::id, line -> {
+            Exercise exercise = exercises.get(line.exerciseId());
+            Stream<Exercise> done = logged.getOrDefault(line.id(), List.of()).stream()
+                    .map(LoggedSetResponse::exerciseId).filter(id -> !id.equals(line.exerciseId())).map(exercises::get);
+            Stream<Exercise> similar = exercise == null ? Stream.of()
+                    : ExerciseSwaps.forExercise(exercise, available, planned).stream();
+            return Stream.concat(done, similar).filter(Objects::nonNull)
+                    .collect(Collectors.toMap(Exercise::getId, Function.identity(), (a, b) -> a, LinkedHashMap::new))
+                    .values().stream().toList();
+        }));
+    }
+
+    private static SwapOption toSwapOption(Exercise ex, SectionExerciseResponse line, LastTime last) {
+        return new SwapOption(ex.getId(), ex.getName(), ex.getEquipment(), ex.getVideoUrl(), instructions(ex),
+                WorkoutTargets.withoutWeight(line),
+                last == null ? null : last.date(), last == null ? List.of() : last.sets());
     }
 
     /**
@@ -230,9 +260,8 @@ public class PortalWorkoutService {
         LocalDate today = today();
         if (done || !date.isBefore(today.minusDays(MISSED_DAYS))) {
             Stream<Slot> dated = slots(clientId, coachId, date, date).stream();
-            // Yesterday too, so a workout started before midnight can be finished after it.
-            boolean anytimeOpen = !date.isAfter(today) && !date.isBefore(today.minusDays(1));
-            Stream<Slot> anytime = !anytimeOpen ? Stream.of() : workoutAssignmentRepository
+            // Past days too: one finished without internet arrives when the phone is next online.
+            Stream<Slot> anytime = date.isAfter(today) ? Stream.of() : workoutAssignmentRepository
                     .findByClientIdAndWorkoutIdAndDeletedAtIsNull(clientId, workoutId).stream()
                     .filter(a -> a.getCoachId().equals(coachId))
                     .map(a -> new Slot(date, null, workoutId, a.getNotes()));
