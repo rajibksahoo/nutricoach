@@ -47,5 +47,18 @@ public record WorkoutSessionResponse(
             BigDecimal rpe,
             List<LoggedSetResponse> logged,
             LocalDate lastDate,
+            List<LoggedSetResponse> lastSets,
+            /** What can be done instead, best first. Sent along so a swap works without internet. */
+            List<SwapOption> swaps) {}
+
+    public record SwapOption(
+            UUID exerciseId,
+            String name,
+            String equipment,
+            String videoUrl,
+            String instructions,
+            /** Without the coach's weight, which was meant for the planned exercise. */
+            String target,
+            LocalDate lastDate,
             List<LoggedSetResponse> lastSets) {}
 }

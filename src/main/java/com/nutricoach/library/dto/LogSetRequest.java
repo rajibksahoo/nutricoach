@@ -9,7 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-/** One set the client did. {@code exerciseId} is only used if the coach has since removed the line. */
+/** One set the client did. {@code exerciseId} is what they did, which is not the planned exercise after a swap. */
 public record LogSetRequest(
         @NotNull UUID sectionExerciseId,
         @NotNull UUID exerciseId,

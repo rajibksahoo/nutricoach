@@ -21,5 +21,7 @@ public record WorkoutLogResponse(
             /** Both null when the coach has removed the exercise since. */
             Integer plannedSets,
             String target,
-            List<LoggedSetResponse> sets) {}
+            List<LoggedSetResponse> sets,
+            /** Name of the planned exercise, when the client swapped it for this one. */
+            String insteadOf) {}
 }

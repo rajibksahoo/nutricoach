@@ -221,6 +221,73 @@ class WorkoutLoggingIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/v1/portal/workouts/missed")).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void anytime_finishedOffline_canArriveDaysLater() throws Exception {
+        coachPost("/api/v1/library/workouts/" + workoutId + "/assignments", "{\"clientIds\":[\"" + client.getId() + "\"]}")
+                .andExpect(status().is2xxSuccessful());
+        complete(TODAY.minusDays(7), set(squatLine, squat, 1, 10, 60)).andExpect(status().isCreated());
+        complete(TODAY.minusDays(8), "").andExpect(status().isNotFound());
+        complete(TODAY.plusDays(1), "").andExpect(status().isNotFound());
+    }
+
+    // ── Swapping an exercise ──────────────────────────────────────────────────
+
+    @Test
+    void swaps_offerTheSameMuscleAndMovement_butNothingWithoutThem() throws Exception {
+        String backSquat = builtIn("Back squat");
+        String line = line(sectionId, "{\"exerciseId\":\"" + backSquat + "\",\"position\":2,\"reps\":5,\"weight\":\"100kg\"}");
+        schedule(workoutId, TODAY);
+
+        String body = session(workoutId, TODAY).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.sections[0].exercises[0].swaps.length()").value(0))
+                .andReturn().getResponse().getContentAsString();
+        String swaps = "$.data.sections[0].exercises[?(@.sectionExerciseId == '" + line + "')].swaps[*]";
+        assertThat(JsonPath.<List<String>>read(body, swaps + ".name"))
+                .hasSize(12).contains("Leg press", "Goblet squat", "Front squat").doesNotContain("Back squat", "Jump squat");
+        assertThat(JsonPath.<List<String>>read(body, swaps + ".equipment").subList(0, 3)).doesNotContain("Barbell").doesNotHaveDuplicates();
+        assertThat(JsonPath.<List<String>>read(body, swaps + ".target")).containsOnly("5 reps");
+        assertThat(JsonPath.<List<String>>read(body, swaps + ".videoUrl")).hasSize(12).doesNotContainNull();
+    }
+
+    @Test
+    void swap_isLoggedUnderWhatWasDone_andTheCoachSeesIt() throws Exception {
+        String legPress = builtIn("Leg press");
+        String plankSwap = builtIn("Crunch");
+        schedule(workoutId, TODAY.minusDays(1));
+        schedule(workoutId, TODAY);
+
+        // Squat changed after the first set, plank before it.
+        complete(TODAY.minusDays(1), set(squatLine, squat, 1, 10, 60) + "," + set(squatLine, legPress, 2, 12, 120) + ","
+                + set(plankLine, plankSwap, 1, 15, 0)).andExpect(status().isCreated());
+
+        session(workoutId, TODAY.minusDays(1))
+                .andExpect(jsonPath("$.data.sections[0].exercises[0].logged[*].exerciseId").value(contains(squat, legPress)))
+                .andExpect(jsonPath("$.data.sections[0].exercises[0].swaps[0].name").value("Leg press"));
+        mockMvc.perform(auth(get("/api/v1/portal/workouts/personal-bests"), clientJwt))
+                .andExpect(jsonPath("$.data[?(@.exerciseId == '" + squat + "')].weightKg").value(60.0))
+                .andExpect(jsonPath("$.data[?(@.exerciseId == '" + legPress + "')].weightKg").value(120.0));
+        coachGet("/api/v1/library/clients/" + client.getId() + "/workout-log")
+                .andExpect(jsonPath("$.data[0].exercises[*].name").value(contains("My Squat", "Leg press", "Crunch")))
+                .andExpect(jsonPath("$.data[0].exercises[0].insteadOf").doesNotExist())
+                .andExpect(jsonPath("$.data[0].exercises[1].insteadOf").value("My Squat"))
+                .andExpect(jsonPath("$.data[0].exercises[1].target").value("10 reps"))
+                .andExpect(jsonPath("$.data[0].exercises[1].plannedSets").doesNotExist())
+                .andExpect(jsonPath("$.data[0].exercises[2].insteadOf").value("My Plank"))
+                .andExpect(jsonPath("$.data[0].exercises[2].plannedSets").value(2));
+    }
+
+    @Test
+    void swap_acceptsAnExerciseDeletedSince_butNeverAnotherCoachs() throws Exception {
+        schedule(workoutId, TODAY);
+        String rivals = id(as(rivalJwt, post("/api/v1/library/exercises"), "{\"name\":\"Rival Move\"}"));
+        complete(TODAY, set(squatLine, rivals, 1, 10, 60)).andExpect(status().isBadRequest());
+
+        String gone = id(coachPost("/api/v1/library/exercises", "{\"name\":\"Old Move\"}"));
+        mockMvc.perform(auth(delete("/api/v1/library/exercises/{id}", gone), coachJwt)).andExpect(status().is2xxSuccessful());
+        complete(TODAY, set(squatLine, gone, 1, 10, 60)).andExpect(status().isCreated());
+        session(workoutId, TODAY).andExpect(jsonPath("$.data.sections[0].exercises[0].swaps[0].name").value("Old Move"));
+    }
+
     // ── Built-in exercises ────────────────────────────────────────────────────
 
     @Test
@@ -391,6 +458,10 @@ class WorkoutLoggingIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private String builtIn(String name) {
+        return jdbc.queryForObject("SELECT id::text FROM exercises WHERE coach_id IS NULL AND name = ?", String.class, name);
+    }
 
     /** Days 1 to 3, all the same workout. */
     private String program() throws Exception {

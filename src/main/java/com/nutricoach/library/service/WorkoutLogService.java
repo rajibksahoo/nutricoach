@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -77,17 +78,17 @@ public class WorkoutLogService {
         if (!replaced.isEmpty()) setRepository.deleteLines(coachId, completion.getId(), replaced);
 
         Set<String> seen = new HashSet<>();
+        Map<UUID, UUID> swappedIn = new HashMap<>();
         List<ClientWorkoutSet> rows = new ArrayList<>();
         for (LogSetRequest s : sets) {
             if (!seen.add(s.sectionExerciseId() + "|" + s.setNumber())) {
                 throw NutriCoachException.badRequest("The same set was sent twice");
             }
-            UUID exerciseId = exerciseByLine.get(s.sectionExerciseId());
-            if (exerciseId == null) {
-                // The coach edited the workout while the client was training. Don't lose what they did.
-                exerciseId = exerciseRepository.findAvailableById(s.exerciseId(), coachId)
-                        .orElseThrow(() -> NutriCoachException.badRequest("Unknown exercise")).getId();
-            }
+            // Not the planned one after a swap, or when the coach edited the workout while the client was
+            // training. It may even be deleted by now: a workout done offline can arrive days later.
+            UUID exerciseId = s.exerciseId().equals(exerciseByLine.get(s.sectionExerciseId())) ? s.exerciseId()
+                    : swappedIn.computeIfAbsent(s.exerciseId(), id -> exerciseRepository.findOnceAvailableById(id, coachId)
+                            .orElseThrow(() -> NutriCoachException.badRequest("Unknown exercise")).getId());
             rows.add(ClientWorkoutSet.builder()
                     .coachId(coachId).clientId(completion.getClientId()).completionId(completion.getId())
                     .exerciseId(exerciseId).sectionExerciseId(s.sectionExerciseId())
@@ -209,14 +210,30 @@ public class WorkoutLogService {
         List<LoggedExercise> out = new ArrayList<>();
         for (PlannedLine planned : plan) {
             SectionExerciseResponse line = planned.exercise();
-            List<ClientWorkoutSet> done = byLine.remove(line.id());
-            out.add(new LoggedExercise(line.exerciseId(), line.exerciseName(), planned.sets(), WorkoutTargets.of(line),
-                    done == null ? List.of() : done.stream().map(mapper::toLoggedSet).toList()));
+            Map<UUID, List<ClientWorkoutSet>> done = byExercise(byLine.remove(line.id()));
+            List<ClientWorkoutSet> asPlanned = done.remove(line.exerciseId());
+            // Swapped from the first set: the planned exercise was replaced, not skipped.
+            boolean replaced = asPlanned == null && !done.isEmpty();
+            if (!replaced) {
+                out.add(new LoggedExercise(line.exerciseId(), line.exerciseName(), planned.sets(), WorkoutTargets.of(line),
+                        toLoggedSets(asPlanned), null));
+            }
+            done.forEach((exerciseId, swapped) -> out.add(new LoggedExercise(exerciseId, names.get(exerciseId),
+                    replaced ? planned.sets() : null, WorkoutTargets.withoutWeight(line),
+                    toLoggedSets(swapped), line.exerciseName())));
         }
-        byLine.values().forEach(done -> out.add(new LoggedExercise(
-                done.getFirst().getExerciseId(), names.get(done.getFirst().getExerciseId()), null, null,
-                done.stream().map(mapper::toLoggedSet).toList())));
+        byLine.values().forEach(line -> byExercise(line).forEach((exerciseId, done) -> out.add(new LoggedExercise(
+                exerciseId, names.get(exerciseId), null, null, toLoggedSets(done), null))));
         return out;
+    }
+
+    private static Map<UUID, List<ClientWorkoutSet>> byExercise(List<ClientWorkoutSet> sets) {
+        return sets == null ? new LinkedHashMap<>() : sets.stream().collect(Collectors.groupingBy(
+                ClientWorkoutSet::getExerciseId, LinkedHashMap::new, Collectors.toList()));
+    }
+
+    private List<LoggedSetResponse> toLoggedSets(List<ClientWorkoutSet> sets) {
+        return sets == null ? List.of() : sets.stream().map(mapper::toLoggedSet).toList();
     }
 
     private record PlannedLine(SectionExerciseResponse exercise, Integer sets) {}
