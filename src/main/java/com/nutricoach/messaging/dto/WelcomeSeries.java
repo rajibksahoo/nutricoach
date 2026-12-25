@@ -1,5 +1,6 @@
 package com.nutricoach.messaging.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -19,6 +20,7 @@ public record WelcomeSeries(
         @Size(max = 20, message = "A series has at most 20 messages")
         List<@NotNull @Valid Step> messages) {
 
+    @Schema(name = "WelcomeStep") // the API spec merges types with the same simple name
     public record Step(
             /** Days after the client first signs in. 0 goes out right away, whatever the time says. */
             @Min(value = 0, message = "The day must be between 0 and 90")

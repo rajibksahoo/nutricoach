@@ -1,5 +1,6 @@
 package com.nutricoach.foodlog.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.nutricoach.foodlog.entity.ClientFoodLog;
 import com.nutricoach.plans.entity.Meal;
 import jakarta.validation.Valid;
@@ -19,6 +20,7 @@ public record AddFoodRequest(
         List<@NotNull @Valid Item> items
 ) {
     /** One of our foods, whose numbers we work out, or anything else with its own. */
+    @Schema(name = "LoggedFoodItem") // the API spec merges types with the same simple name
     public record Item(
             UUID foodItemId,
             @Size(max = 200, message = "Name must be 200 characters or fewer") String name,
