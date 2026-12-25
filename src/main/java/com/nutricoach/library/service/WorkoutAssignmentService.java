@@ -1,5 +1,6 @@
 package com.nutricoach.library.service;
 
+import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.library.dto.*;
@@ -31,7 +32,7 @@ public class WorkoutAssignmentService {
         requireWorkout(workoutId, coachId);
         List<AssignmentResponse> result = new ArrayList<>();
         for (UUID clientId : req.clientIds()) {
-            requireClient(clientId, coachId);
+            requireClient(clientId, coachId).start();
             ClientWorkoutAssignment existing = assignmentRepository
                     .findByClientIdAndWorkoutIdAndDeletedAtIsNull(clientId, workoutId).orElse(null);
             if (existing != null) {
@@ -75,7 +76,7 @@ public class WorkoutAssignmentService {
     @Transactional
     public ScheduleResponse schedule(UUID workoutId, UUID coachId, ScheduleWorkoutRequest req) {
         Workout workout = requireWorkout(workoutId, coachId);
-        requireClient(req.clientId(), coachId);
+        requireClient(req.clientId(), coachId).start();
         ClientWorkoutSchedule saved = scheduleRepository.save(ClientWorkoutSchedule.builder()
                 .coachId(coachId)
                 .clientId(req.clientId())
@@ -115,8 +116,8 @@ public class WorkoutAssignmentService {
                 .orElseThrow(() -> NutriCoachException.notFound("Workout not found"));
     }
 
-    private void requireClient(UUID clientId, UUID coachId) {
-        clientRepository.findByIdAndCoachIdAndDeletedAtIsNull(clientId, coachId)
+    private Client requireClient(UUID clientId, UUID coachId) {
+        return clientRepository.findByIdAndCoachIdAndDeletedAtIsNull(clientId, coachId)
                 .orElseThrow(() -> NutriCoachException.notFound("Client not found"));
     }
 

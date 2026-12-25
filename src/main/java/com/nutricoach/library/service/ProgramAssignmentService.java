@@ -1,5 +1,6 @@
 package com.nutricoach.library.service;
 
+import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.library.dto.AssignProgramRequest;
@@ -44,7 +45,7 @@ public class ProgramAssignmentService {
         List<ClientProgramAssignment> current = activeAssignments(programId, coachId);
         List<ProgramAssignmentResponse> result = new ArrayList<>();
         for (UUID clientId : req.clientIds()) {
-            requireClient(clientId, coachId);
+            requireClient(clientId, coachId).start();
             ClientProgramAssignment existing = current.stream()
                     .filter(a -> a.getClientId().equals(clientId)).findFirst().orElse(null);
             if (existing != null) {
@@ -146,8 +147,8 @@ public class ProgramAssignmentService {
                 .orElseThrow(() -> NutriCoachException.notFound("Program not found"));
     }
 
-    private void requireClient(UUID clientId, UUID coachId) {
-        clientRepository.findByIdAndCoachIdAndDeletedAtIsNull(clientId, coachId)
+    private Client requireClient(UUID clientId, UUID coachId) {
+        return clientRepository.findByIdAndCoachIdAndDeletedAtIsNull(clientId, coachId)
                 .orElseThrow(() -> NutriCoachException.notFound("Client not found"));
     }
 

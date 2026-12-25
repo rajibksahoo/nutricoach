@@ -337,8 +337,6 @@ Design: `docs/designs/2026-12-23-push-notifications.md`. Still open:
 
 - Server keys, and a Firebase project before Android can receive anything (`GO-LIVE.md` §1.7).
 - Never tried on a real iPhone, in Firefox, or on Android with a real Firebase project.
-- A new client stays `ONBOARDING` until the coach edits them, and the check-in and habit
-  reminders only go to `ACTIVE` clients. The workout reminder goes to both.
 
 **Photos, videos and voice notes in chat (12): built 2026-12-24** on `feat/chat-attachments` in all
 three repos, merged the same day. One file per message, uploaded
@@ -355,12 +353,31 @@ tried yet, and the new WhatsApp template needs approval (GO-LIVE §1.6).
 `feat/coach-on-phone` in the backend and web repos. Design and limits:
 `docs/designs/2026-12-24-coach-on-phone.md`. Never tried on a real iPhone or a real Android phone.
 
-### Suggested order
+**Client import and groups (27): built 2026-12-24** on `feat/groups-automation-pdf-food` in the backend and
+web repos. Clients, Import takes cells pasted from Excel or Google Sheets, or a CSV file, and shows what will
+happen to every row before anything is saved. Groups filter the client list and pick people for a group
+message, a form or a habit. A new client now becomes `ACTIVE` when they first sign in or are given a workout,
+program or meal plan, so they no longer miss the check-in and habit reminders. Design and limits:
+`docs/designs/2026-12-24-client-import-and-groups.md`.
 
-1. ~~Workout experience: 1 to 8.~~ Done, see above.
-2. ~~Check-ins and progress: 9 to 11.~~ Done, see above. Then 13 and 12, also done.
-3. ~~Client payments: 16.~~ Done, see above.
-4. ~~Coach on a phone: 14, 15, with 21.~~ Built, see above. Left: try 15 on a real iPhone.
+### Suggested order (decided 2026-12-24)
+
+Ranked by what saves the coach time and keeps their clients. 1 to 16 are done, except trying 15 on a real iPhone.
+
+Before launch:
+
+1. ~~Client import and groups: 27.~~ Built, see above.
+2. **Check-in review: 36.** Checking in on clients is the coach's biggest weekly job.
+3. **Clients who are slipping: 37.**
+4. **Welcome and scheduled messages: 20.**
+
+After launch: 17 (ticking off planned meals only), 23 (could also give the Enterprise plan a real benefit),
+22, 25, 18. Move 22 to the top if the first coaches train people in person and sell session packs.
+
+Wait until coaches ask: 19, 24, 26, 28, 29 and everything under "Later".
+
+The evidence for this order is thin: software vendors' blogs and reviews. Show 36 to three to five trainers and
+ask what took the most time last week and why their last client left. Their answers outweigh this list.
 
 ### Must have
 
@@ -394,6 +411,8 @@ tried yet, and the new WhatsApp template needs approval (GO-LIVE §1.6).
 
 ### Should have
 
+- [ ] **36. Check-in review.** One queue of submitted check-ins with the answers, weight change, photos and workouts done. The coach replies and the next one opens. Today a submitted check-in never reaches the dashboard queue (only late ones do), and the client is not told about a reply.
+- [ ] **37. Clients who are slipping.** The dashboard points out missed workouts and clients who have gone quiet, with a message one tap away. Today only the client sees their missed workouts.
 - [ ] **17.** Food logging by clients: tick off planned meals first, then a full food diary (client Food Journal tab is a hidden stub)
 - [ ] **18.** Food swaps within a meal plan
 - [ ] **19.** Steps and sleep from Google Health, Apple Health and wearables
@@ -404,7 +423,7 @@ tried yet, and the new WhatsApp template needs approval (GO-LIVE §1.6).
 - [ ] **24.** Streaks, badges and workout ratings
 - [ ] **25.** %1RM targets and automatic progression (needs 2)
 - [ ] **26.** Custom metrics beyond weight, body fat, waist, chest and hip
-- [ ] **27.** Bulk client import, client tags and groups
+- [x] **27.** Bulk client import and client groups
 - [ ] **28.** PDF export of plans
 - [ ] **29.** Hindi and regional languages in the app
 

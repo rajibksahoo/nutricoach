@@ -60,6 +60,17 @@ public class SubscriptionGate {
         }
     }
 
+    /** How many more clients the plan has room for, or {@link Integer#MAX_VALUE} when unlimited. */
+    @Transactional(readOnly = true)
+    public int clientSlotsLeft(UUID coachId) {
+        Coach coach = coachRepository.findById(coachId)
+                .orElseThrow(() -> NutriCoachException.notFound("Coach not found"));
+        requireAccess(coach);
+        int limit = clientLimitFor(coach);
+        if (limit == Integer.MAX_VALUE) return limit;
+        return (int) Math.max(0, limit - clientRepository.countByCoachIdAndDeletedAtIsNull(coachId));
+    }
+
     /**
      * Whether the coach is inside a trial or a period they have paid for.
      *

@@ -1,5 +1,6 @@
 package com.nutricoach.plans.service;
 
+import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.plans.dto.*;
@@ -127,6 +128,8 @@ public class MealPlanService {
                             plan.getClientId(), coachId, MealPlan.Status.ACTIVE).stream()
                     .filter(p -> !p.getId().equals(planId))
                     .forEach(p -> p.setStatus(MealPlan.Status.COMPLETED));
+            clientRepository.findByIdAndCoachIdAndDeletedAtIsNull(plan.getClientId(), coachId)
+                    .ifPresent(Client::start);
         }
         plan.setStatus(status);
         return mealPlanMapper.toSummary(mealPlanRepository.save(plan));
