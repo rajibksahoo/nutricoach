@@ -14,6 +14,11 @@ import java.util.UUID;
 /** Every query is scoped to both the coach and the client. */
 public interface ClientFoodLogRepository extends JpaRepository<ClientFoodLog, UUID> {
 
+    /** Days with anything logged, oldest first. */
+    @Query("SELECT DISTINCT l.logDate FROM ClientFoodLog l WHERE l.coachId = :coachId AND l.clientId = :clientId "
+            + "AND l.deletedAt IS NULL ORDER BY l.logDate")
+    List<LocalDate> findDays(@Param("coachId") UUID coachId, @Param("clientId") UUID clientId);
+
     List<ClientFoodLog> findByCoachIdAndClientIdAndLogDateBetweenAndDeletedAtIsNullOrderByCreatedAtAsc(
             UUID coachId, UUID clientId, LocalDate from, LocalDate to);
 

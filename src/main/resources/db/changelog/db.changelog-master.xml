@@ -130,5 +130,7 @@
 
     <!-- What clients eat, and who can eat which food -->
     <include file="db/changelog/changes/052-food-log.xml"/>
+    <include file="db/changelog/changes/053-strength-targets.xml"/>
+    <include file="db/changelog/changes/054-workout-ratings.xml"/>
 
 </databaseChangeLog>

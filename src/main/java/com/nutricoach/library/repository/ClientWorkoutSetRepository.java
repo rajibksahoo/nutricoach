@@ -22,6 +22,12 @@ public interface ClientWorkoutSetRepository extends JpaRepository<ClientWorkoutS
     List<ClientWorkoutSet> findByCoachIdAndClientIdAndExerciseIdOrderByPerformedOnDescSetNumberAsc(
             UUID coachId, UUID clientId, UUID exerciseId, Limit limit);
 
+    List<ClientWorkoutSet> findByCoachIdAndClientIdAndPerformedOnBetween(
+            UUID coachId, UUID clientId, LocalDate from, LocalDate to);
+
+    List<ClientWorkoutSet> findByCoachIdAndClientIdAndExerciseIdInAndPerformedOnBetween(
+            UUID coachId, UUID clientId, Collection<UUID> exerciseIds, LocalDate from, LocalDate to);
+
     /** For each exercise, the sets from the last day it was done before {@code date}. */
     @Query("""
             SELECT s FROM ClientWorkoutSet s
@@ -58,6 +64,17 @@ public interface ClientWorkoutSetRepository extends JpaRepository<ClientWorkoutS
     List<ClientWorkoutSet> findBestsOutside(@Param("coachId") UUID coachId, @Param("clientId") UUID clientId,
                                             @Param("completionId") UUID completionId,
                                             @Param("exerciseIds") Collection<UUID> exerciseIds);
+
+    /** The first day the client lifted more than they ever had before on some exercise. Null until then. */
+    @Query(value = """
+            SELECT MIN(performed_on) FROM (
+                SELECT performed_on, weight_kg, MAX(weight_kg) OVER (PARTITION BY exercise_id ORDER BY performed_on
+                    RANGE BETWEEN UNBOUNDED PRECEDING AND INTERVAL '1 day' PRECEDING) AS before
+                FROM client_workout_sets
+                WHERE coach_id = :coachId AND client_id = :clientId AND weight_kg > 0) t
+            WHERE weight_kg > before
+            """, nativeQuery = true)
+    LocalDate findFirstRecord(@Param("coachId") UUID coachId, @Param("clientId") UUID clientId);
 
     @Modifying
     @Query("DELETE FROM ClientWorkoutSet s WHERE s.coachId = :coachId AND s.completionId = :completionId "

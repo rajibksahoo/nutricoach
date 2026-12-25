@@ -3,6 +3,7 @@ package com.nutricoach.library.service;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.library.dto.ClientScheduledWorkoutResponse;
 import com.nutricoach.library.dto.ClientWorkoutLineResponse;
+import com.nutricoach.library.dto.CompleteWorkoutRequest;
 import com.nutricoach.library.dto.CompletedWorkoutResponse;
 import com.nutricoach.library.dto.LogSetRequest;
 import com.nutricoach.library.dto.LoggedSetResponse;
@@ -28,12 +29,14 @@ import com.nutricoach.library.repository.ClientWorkoutScheduleRepository;
 import com.nutricoach.library.repository.ExerciseRepository;
 import com.nutricoach.library.repository.ProgramDayRepository;
 import com.nutricoach.library.repository.ProgramRepository;
+import com.nutricoach.library.service.StrengthTargets.Target;
 import com.nutricoach.library.service.WorkoutLogService.LastTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -72,6 +75,7 @@ public class PortalWorkoutService {
     private final ExerciseRepository exerciseRepository;
     private final WorkoutService workoutService;
     private final WorkoutLogService workoutLogService;
+    private final ExerciseMaxService exerciseMaxService;
 
     /** One workout the client was expected to do on one date. */
     public record PlannedWorkout(UUID workoutId, LocalDate date) {}
@@ -164,15 +168,21 @@ public class PortalWorkoutService {
         swaps.values().forEach(options -> options.forEach(e -> known.add(e.getId())));
         Map<UUID, LastTime> lastTime = workoutLogService.lastTime(clientId, coachId, known, date);
 
+        Map<UUID, Target> targets = exerciseMaxService.targets(clientId, coachId, workout, date);
+
         List<SessionSection> sections = workout.sections().stream().map(s -> new SessionSection(
                 s.name(), s.format(), WorkoutTargets.formatLabel(s), s.rounds(), s.durationSeconds(), s.description(),
                 s.exercises().stream().map(line -> {
                     Exercise ex = exercises.get(line.exerciseId());
                     LastTime last = lastTime.get(line.exerciseId());
+                    Target target = targets.get(line.id());
+                    BigDecimal kg = target == null ? null : target.kg();
                     return new SessionExercise(line.id(), line.exerciseId(), line.exerciseName(),
                             ex == null ? null : ex.getVideoUrl(), ex == null ? null : instructions(ex), line.notes(),
-                            WorkoutTargets.setCount(s, line), WorkoutTargets.of(line),
-                            line.reps(), line.durationSeconds(), line.weight(), line.restSeconds(),
+                            WorkoutTargets.setCount(s, line), WorkoutTargets.of(line, kg),
+                            line.reps(), line.durationSeconds(),
+                            kg == null ? line.weight() : StrengthTargets.text(kg) + "kg",
+                            target == null ? null : target.why(), line.percentOfMax(), line.restSeconds(),
                             line.tempo(), line.rpe(),
                             logged.getOrDefault(line.id(), List.of()),
                             last == null ? null : last.date(), last == null ? List.of() : last.sets(),
@@ -181,7 +191,8 @@ public class PortalWorkoutService {
 
         return new WorkoutSessionResponse(workout.id(), workout.name(), workout.description(),
                 slot.program() == null ? null : slot.program().getName(), date, slot.notes(),
-                completion.isPresent(), sections);
+                completion.isPresent(), completion.map(ClientWorkoutCompletion::getRating).orElse(null),
+                completion.map(ClientWorkoutCompletion::getClientNote).orElse(null), sections);
     }
 
     /** For each line, what can be done instead. Anything the client already swapped in stays on the list. */
@@ -212,8 +223,9 @@ public class PortalWorkoutService {
      * (workoutId, date) the client was not given so they cannot write junk rows.
      */
     @Transactional
-    public CompletedWorkoutResponse complete(UUID clientId, UUID coachId, UUID workoutId, LocalDate date,
-                                             List<LogSetRequest> sets) {
+    public CompletedWorkoutResponse complete(UUID clientId, UUID coachId, CompleteWorkoutRequest req) {
+        UUID workoutId = req.workoutId();
+        LocalDate date = req.date();
         Optional<ClientWorkoutCompletion> existing = completion(clientId, coachId, workoutId, date);
         requireSlot(clientId, coachId, workoutId, date, existing.isPresent());
         WorkoutResponse workout = requireWorkout(workoutId, coachId);
@@ -222,7 +234,9 @@ public class PortalWorkoutService {
                 ClientWorkoutCompletion.builder()
                         .coachId(coachId).clientId(clientId).workoutId(workoutId)
                         .workoutDate(date).completedAt(Instant.now()).build()));
-        List<String> bests = sets == null ? List.of() : workoutLogService.replaceSets(completion, workout, sets);
+        if (req.rating() != null) completion.setRating(req.rating());
+        if (req.note() != null) completion.setClientNote(StringUtils.hasText(req.note()) ? req.note().strip() : null);
+        List<String> bests = req.sets() == null ? List.of() : workoutLogService.replaceSets(completion, workout, req.sets());
 
         return new CompletedWorkoutResponse(workout.id(), workout.name(), date, true, bests);
     }

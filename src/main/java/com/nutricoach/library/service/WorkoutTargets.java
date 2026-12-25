@@ -4,17 +4,27 @@ import com.nutricoach.library.dto.SectionExerciseResponse;
 import com.nutricoach.library.dto.WorkoutSectionResponse;
 import com.nutricoach.library.entity.WorkoutSection.Format;
 
+import java.math.BigDecimal;
+
 /** How a planned exercise or block reads to a person. Shared so web, Android and the coach's log always agree. */
 final class WorkoutTargets {
 
     private WorkoutTargets() {}
 
-    /** "100kg x 10", "12 reps", "30s", or a dash when the coach set nothing. */
+    /** "100kg x 10", "75% of max x 5", "12 reps", "30s", or a dash when the coach set nothing. */
     static String of(SectionExerciseResponse ex) {
+        if (ex.percentOfMax() != null) {
+            return ex.percentOfMax() + "% of max" + (ex.reps() == null ? "" : " x " + ex.reps());
+        }
         if (ex.weight() != null && !ex.weight().isBlank() && ex.reps() != null) {
             return ex.weight() + " x " + ex.reps();
         }
         return withoutWeight(ex);
+    }
+
+    /** With the weight worked out for one client. */
+    static String of(SectionExerciseResponse ex, BigDecimal kg) {
+        return kg == null ? of(ex) : StrengthTargets.text(kg) + "kg" + (ex.reps() == null ? "" : " x " + ex.reps());
     }
 
     /** For an exercise done instead: the coach's weight was meant for the planned one. */

@@ -12,6 +12,9 @@ public record WorkoutLogResponse(
         String workoutName,
         LocalDate date,
         Instant completedAt,
+        /** How it felt to the client, 1 to 5. */
+        Integer rating,
+        String clientNote,
         /** Empty when the client only marked the workout done. */
         List<LoggedExercise> exercises) {
 

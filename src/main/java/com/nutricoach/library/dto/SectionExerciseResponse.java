@@ -15,4 +15,8 @@ public record SectionExerciseResponse(
         String weight,
         String tempo,
         BigDecimal rpe,
-        String notes) {}
+        String notes,
+        /** Each client gets their own weight: this share of their one-rep max. */
+        Integer percentOfMax,
+        /** Each client's weight goes up by this once they hit every rep. */
+        BigDecimal increaseKg) {}

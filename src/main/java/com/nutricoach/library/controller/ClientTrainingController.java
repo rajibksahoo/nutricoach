@@ -1,5 +1,8 @@
 package com.nutricoach.library.controller;
 
+import com.nutricoach.library.dto.ExerciseMaxResponse;
+import com.nutricoach.library.dto.SetExerciseMaxRequest;
+import com.nutricoach.library.service.ExerciseMaxService;
 import com.nutricoach.common.response.ApiResponse;
 import com.nutricoach.common.security.SecurityUtils;
 import com.nutricoach.library.dto.ClientAssignmentsResponse;
@@ -13,14 +16,12 @@ import com.nutricoach.library.service.WorkoutLogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
@@ -35,6 +36,7 @@ public class ClientTrainingController {
     private final ClientTrainingService clientTrainingService;
     private final ProgramAssignmentService programAssignmentService;
     private final WorkoutLogService workoutLogService;
+    private final ExerciseMaxService exerciseMaxService;
     private final SecurityUtils securityUtils;
 
     @GetMapping("/api/v1/library/clients/{clientId}/assignments")
@@ -74,5 +76,28 @@ public class ClientTrainingController {
             @PathVariable UUID clientId, @PathVariable UUID exerciseId) {
         UUID coachId = securityUtils.getCurrentCoachId();
         return ResponseEntity.ok(ApiResponse.ok(workoutLogService.history(clientId, coachId, exerciseId)));
+    }
+
+    @GetMapping("/api/v1/library/clients/{clientId}/exercise-maxes")
+    @Operation(summary = "The most the client can lift once, per exercise",
+            description = "Typed in by the coach or the client, or else estimated from sets of 1 to 10 reps in the last 90 days")
+    public ResponseEntity<ApiResponse<List<ExerciseMaxResponse>>> exerciseMaxes(@PathVariable UUID clientId) {
+        UUID coachId = securityUtils.getCurrentCoachId();
+        return ResponseEntity.ok(ApiResponse.ok(exerciseMaxService.list(clientId, coachId)));
+    }
+
+    @PutMapping("/api/v1/library/clients/{clientId}/exercise-maxes/{exerciseId}")
+    @Operation(summary = "Type in a client's max for one exercise")
+    public ResponseEntity<ApiResponse<ExerciseMaxResponse>> setExerciseMax(
+            @PathVariable UUID clientId, @PathVariable UUID exerciseId, @Valid @RequestBody SetExerciseMaxRequest request) {
+        UUID coachId = securityUtils.getCurrentCoachId();
+        return ResponseEntity.ok(ApiResponse.ok(exerciseMaxService.set(clientId, coachId, exerciseId, request.weightKg())));
+    }
+
+    @DeleteMapping("/api/v1/library/clients/{clientId}/exercise-maxes/{exerciseId}")
+    @Operation(summary = "Drop a typed-in max and go back to the estimate")
+    public ResponseEntity<ApiResponse<Void>> removeExerciseMax(@PathVariable UUID clientId, @PathVariable UUID exerciseId) {
+        exerciseMaxService.remove(clientId, securityUtils.getCurrentCoachId(), exerciseId);
+        return ResponseEntity.ok(ApiResponse.ok(null));
     }
 }

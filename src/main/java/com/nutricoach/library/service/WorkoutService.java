@@ -133,6 +133,7 @@ public class WorkoutService {
                         .sets(e.getSets()).reps(e.getReps()).durationSeconds(e.getDurationSeconds())
                         .restSeconds(e.getRestSeconds()).weight(e.getWeight())
                         .tempo(e.getTempo()).rpe(e.getRpe()).notes(e.getNotes())
+                        .percentOfMax(e.getPercentOfMax()).increaseKg(e.getIncreaseKg())
                         .build()).toList());
         return copy;
     }
@@ -252,6 +253,10 @@ public class WorkoutService {
         int position = req.position() != null ? req.position()
                 : sectionExerciseRepository.findBySectionIdOrderByPositionAsc(sectionId).size();
 
+        boolean share = req.percentOfMax() != null;
+        if (share && req.increaseKg() != null) {
+            throw NutriCoachException.badRequest("Choose a percent of max or an increase, not both");
+        }
         sectionExerciseRepository.save(WorkoutSectionExercise.builder()
                 .sectionId(sectionId)
                 .exerciseId(req.exerciseId())
@@ -260,7 +265,9 @@ public class WorkoutService {
                 .reps(req.reps())
                 .durationSeconds(req.durationSeconds())
                 .restSeconds(req.restSeconds())
-                .weight(req.weight())
+                .weight(share ? null : req.weight())
+                .percentOfMax(req.percentOfMax())
+                .increaseKg(req.increaseKg())
                 .tempo(req.tempo())
                 .rpe(req.rpe())
                 .notes(req.notes())
@@ -281,6 +288,19 @@ public class WorkoutService {
         if (req.durationSeconds() != null)  entry.setDurationSeconds(zeroToNull(req.durationSeconds()));
         if (req.restSeconds() != null)      entry.setRestSeconds(zeroToNull(req.restSeconds()));
         if (req.weight() != null)           entry.setWeight(blankToNull(req.weight()));
+        if (req.increaseKg() != null)       entry.setIncreaseKg(req.increaseKg().signum() == 0 ? null : req.increaseKg());
+        if (req.percentOfMax() != null)     entry.setPercentOfMax(zeroToNull(req.percentOfMax()));
+        boolean share = entry.getPercentOfMax() != null, own = StringUtils.hasText(req.weight())
+                || (req.increaseKg() != null && req.increaseKg().signum() > 0);
+        if (share && req.percentOfMax() != null && own) {
+            throw NutriCoachException.badRequest("Choose a percent of max or a weight, not both");
+        }
+        if (share && own) {
+            entry.setPercentOfMax(null);
+        } else if (share) {
+            entry.setWeight(null);
+            entry.setIncreaseKg(null);
+        }
         if (req.tempo() != null)            entry.setTempo(blankToNull(req.tempo()));
         if (req.rpe() != null)              entry.setRpe(req.rpe().signum() == 0 ? null : req.rpe());
         if (req.notes() != null)            entry.setNotes(blankToNull(req.notes()));
@@ -370,7 +390,8 @@ public class WorkoutService {
                         exerciseNames.getOrDefault(e.getExerciseId(), "Unknown"),
                         e.getPosition(), e.getSets(), e.getReps(),
                         e.getDurationSeconds(), e.getRestSeconds(), e.getWeight(),
-                        e.getTempo(), e.getRpe(), e.getNotes()))
+                        e.getTempo(), e.getRpe(), e.getNotes(),
+                        e.getPercentOfMax(), e.getIncreaseKg()))
                 .toList();
         return new WorkoutSectionResponse(s.getId(), null, s.getName(), s.getSectionType(),
                 s.getDescription(), s.getFormat(), s.getRounds(), s.getDurationSeconds(), items, s.getCreatedAt(), s.getUpdatedAt());
