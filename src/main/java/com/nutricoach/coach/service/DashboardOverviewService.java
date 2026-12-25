@@ -82,11 +82,12 @@ public class DashboardOverviewService {
     private static final int ACTIVITY_LIMIT = 20;
 
     private static final int PRIORITY_UNANSWERED_MESSAGE = 1;
-    private static final int PRIORITY_PAYMENT_DUE        = 2;
-    private static final int PRIORITY_OVERDUE_CHECKIN    = 3;
-    private static final int PRIORITY_PLAN_EXPIRING      = 4;
-    private static final int PRIORITY_NO_MEAL_PLAN       = 5;
-    private static final int PRIORITY_NEW_CLIENT         = 6;
+    private static final int PRIORITY_CHECKIN_TO_REVIEW  = 2;
+    private static final int PRIORITY_PAYMENT_DUE        = 3;
+    private static final int PRIORITY_OVERDUE_CHECKIN    = 4;
+    private static final int PRIORITY_PLAN_EXPIRING      = 5;
+    private static final int PRIORITY_NO_MEAL_PLAN       = 6;
+    private static final int PRIORITY_NEW_CLIENT         = 7;
 
     private final CoachRepository coachRepository;
     private final ClientRepository clientRepository;
@@ -127,6 +128,18 @@ public class DashboardOverviewService {
                     u.getUnreadCount() == 1 ? "1 unread message" : u.getUnreadCount() + " unread messages",
                     u.getLastMessageAt()));
         }
+
+        // ── Check-ins waiting for a review ───────────────────────────────────
+        // One entry per client, for the one that has waited longest.
+        List<CheckIn> toReview = checkInRepository.findToReview(coachId).stream()
+                .filter(ci -> clientsById.containsKey(ci.getClientId())).toList();
+        toReview.stream().collect(Collectors.groupingBy(CheckIn::getClientId, LinkedHashMap::new, Collectors.toList()))
+                .forEach((clientId, sent) -> {
+                    CheckIn first = sent.getFirst();
+                    queue.add(action(PRIORITY_CHECKIN_TO_REVIEW, "CHECKIN_TO_REVIEW", clientsById.get(clientId),
+                            sent.size() == 1 ? "Sent a check-in" : "Sent " + sent.size() + " check-ins",
+                            describe(first), first.getCreatedAt()));
+                });
 
         // ── Client payments to chase or confirm ──────────────────────────────
         // One entry per client: something to confirm first, otherwise what is due longest.
@@ -239,6 +252,7 @@ public class DashboardOverviewService {
                 countByStatus(clients, Client.Status.ONBOARDING),
                 countByStatus(clients, Client.Status.INACTIVE),
                 unread.size(),
+                toReview.size(),
                 overdueCheckIns,
                 needingPlan.size(),
                 expiring.size(),
@@ -336,11 +350,9 @@ public class DashboardOverviewService {
         for (CheckIn ci : checkInRepository.findTop15ByCoachIdAndDeletedAtIsNullOrderByCreatedAtDesc(coachId)) {
             Client c = clientsById.get(ci.getClientId());
             if (c == null) continue;
-            String summary = ci.getAdherencePercent() != null
-                    ? "Checked in — " + ci.getAdherencePercent() + "% adherence"
-                    : "Checked in";
+            String detail = describe(ci);
             items.add(new ActivityItem("CHECK_IN", c.getId(), c.getName(),
-                    summary + FormAnswers.alertSummary(ci.getAnswers()), ci.getCreatedAt()));
+                    detail.isEmpty() ? "Checked in" : "Checked in — " + detail, ci.getCreatedAt()));
         }
 
         for (ClientForm f : clientFormRepository
@@ -370,6 +382,13 @@ public class DashboardOverviewService {
         return items.size() > ACTIVITY_LIMIT
                 ? List.copyOf(items.subList(0, ACTIVITY_LIMIT))
                 : List.copyOf(items);
+    }
+
+    /** "80% adherence · 1 answer to check", with only the parts there are. */
+    private static String describe(CheckIn ci) {
+        String adherence = ci.getAdherencePercent() == null ? "" : ci.getAdherencePercent() + "% adherence";
+        String text = adherence + FormAnswers.alertSummary(ci.getAnswers());
+        return adherence.isEmpty() ? text.replaceFirst("^ · ", "") : text;
     }
 
     private static ActionItem action(int priority, String type, Client c,

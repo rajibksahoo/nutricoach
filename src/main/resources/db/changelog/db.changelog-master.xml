@@ -125,4 +125,7 @@
     <!-- A deleted client can be added again with the same number -->
     <include file="db/changelog/changes/050-client-phone-free-after-delete.xml"/>
 
+    <!-- Who sent a check-in, and whether the coach has dealt with it -->
+    <include file="db/changelog/changes/051-check-in-review.xml"/>
+
 </databaseChangeLog>

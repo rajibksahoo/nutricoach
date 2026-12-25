@@ -262,7 +262,7 @@ class DashboardOverviewIntegrationTest extends AbstractIntegrationTest {
 
         mockMvc.perform(get(URL).header("Authorization", "Bearer " + jwt))
                 .andExpect(status().isOk())
-                // NO_MEAL_PLAN (priority 5) sorts above NEW_CLIENT (priority 6)
+                // NO_MEAL_PLAN (priority 6) sorts above NEW_CLIENT (priority 7)
                 .andExpect(jsonPath("$.data.actionQueue[0].type").value("NO_MEAL_PLAN"))
                 .andExpect(jsonPath("$.data.actionQueue[1].type").value("NEW_CLIENT"))
                 .andExpect(jsonPath("$.data.actionQueue[1].clientName").value("Manu"));

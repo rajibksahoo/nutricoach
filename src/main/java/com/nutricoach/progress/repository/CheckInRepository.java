@@ -30,6 +30,18 @@ public interface CheckInRepository extends JpaRepository<CheckIn, UUID> {
         LocalDate getLastDate();
     }
 
+    /** Sent by a client and not dealt with yet, longest waiting first. */
+    @Query("""
+        SELECT c FROM CheckIn c
+        WHERE c.coachId = :coachId AND c.sentByClient = TRUE AND c.reviewedAt IS NULL AND c.deletedAt IS NULL
+        ORDER BY c.createdAt
+        """)
+    List<CheckIn> findToReview(@Param("coachId") UUID coachId);
+
+    /** The client's check-in before the one on this date. */
+    Optional<CheckIn> findFirstByClientIdAndCoachIdAndCheckInDateBeforeAndDeletedAtIsNullOrderByCheckInDateDesc(
+            UUID clientId, UUID coachId, LocalDate date);
+
     /** All check-ins a coach received on a given date — dashboard "today" panel. */
     List<CheckIn> findByCoachIdAndCheckInDateAndDeletedAtIsNull(UUID coachId, LocalDate checkInDate);
 

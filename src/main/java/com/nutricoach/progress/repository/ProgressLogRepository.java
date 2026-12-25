@@ -19,6 +19,10 @@ public interface ProgressLogRepository extends JpaRepository<ProgressLog, UUID> 
 
     Optional<ProgressLog> findByIdAndCoachId(UUID id, UUID coachId);
 
+    /** The client's latest weight up to and including a date. */
+    Optional<ProgressLog> findFirstByClientIdAndCoachIdAndWeightKgIsNotNullAndLoggedDateLessThanEqualOrderByLoggedDateDesc(
+            UUID clientId, UUID coachId, LocalDate date);
+
     /** Newest logs across all clients — dashboard activity feed. */
     List<ProgressLog> findTop15ByCoachIdOrderByCreatedAtDesc(UUID coachId);
 

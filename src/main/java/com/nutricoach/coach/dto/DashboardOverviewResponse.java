@@ -24,6 +24,8 @@ public record DashboardOverviewResponse(
             long inactiveClients,
             /** Conversations with at least one unread client message. */
             long unansweredMessages,
+            /** Sent by clients and not reviewed yet. */
+            long checkInsToReview,
             /** Active clients with no check-in inside the reminder window. */
             long overdueCheckIns,
             long clientsNeedingPlan,
@@ -36,8 +38,8 @@ public record DashboardOverviewResponse(
     /**
      * One row of the prioritised action queue.
      *
-     * @param type one of UNANSWERED_MESSAGE, PAYMENT_DUE, OVERDUE_CHECKIN, PLAN_EXPIRING,
-     *             NO_MEAL_PLAN, NEW_CLIENT
+     * @param type one of UNANSWERED_MESSAGE, CHECKIN_TO_REVIEW, PAYMENT_DUE, OVERDUE_CHECKIN,
+     *             PLAN_EXPIRING, NO_MEAL_PLAN, NEW_CLIENT
      * @param priority lower sorts first
      * @param occurredAt when the item started waiting — the queue is oldest-first within a priority
      */

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <changeSet id="051-check-in-review" author="nutricoach">
+        <addColumn tableName="check_ins">
+            <column name="sent_by_client" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reviewed_at" type="timestamptz"/>
+        </addColumn>
+        <sql>
+            -- Only clients answer the coach's questions. Who sent the others was never recorded.
+            UPDATE check_ins SET sent_by_client = TRUE WHERE answers IS NOT NULL;
+            -- Coaches start with an empty list, not with every check-in they ever got.
+            UPDATE check_ins SET reviewed_at = updated_at;
+            CREATE INDEX idx_check_ins_to_review ON check_ins (coach_id, created_at)
+                WHERE sent_by_client AND reviewed_at IS NULL AND deleted_at IS NULL;
+        </sql>
+        <rollback>
+            <sql>DROP INDEX IF EXISTS idx_check_ins_to_review;</sql>
+            <dropColumn tableName="check_ins" columnName="reviewed_at"/>
+            <dropColumn tableName="check_ins" columnName="sent_by_client"/>
+        </rollback>
+    </changeSet>
+
+    <!-- The constraint name is the one set in changeset 011; see 029 for the caveat. -->
+    <changeSet id="051-notification-types" author="nutricoach">
+        <sql>
+            ALTER TABLE notification_logs DROP CONSTRAINT IF EXISTS chk_notif_logs_type;
+            ALTER TABLE notification_logs ADD CONSTRAINT chk_notif_logs_type
+                CHECK (type IN ('OTP', 'MEAL_PLAN_SHARE', 'CHECK_IN_REMINDER',
+                                'PROGRESS_UPDATE', 'BILLING_ALERT', 'PORTAL_INVITE',
+                                'NEW_MESSAGE', 'FORM_REQUEST', 'HABIT_REMINDER',
+                                'CLIENT_MESSAGE', 'WORKOUT_REMINDER',
+                                'PAYMENT_REMINDER', 'PAYMENT_REPORTED',
+                                'CHECK_IN_SENT', 'CHECK_IN_REPLY'));
+        </sql>
+        <rollback>
+            <sql>
+                DELETE FROM notification_logs WHERE type IN ('CHECK_IN_SENT', 'CHECK_IN_REPLY');
+                ALTER TABLE notification_logs DROP CONSTRAINT IF EXISTS chk_notif_logs_type;
+                ALTER TABLE notification_logs ADD CONSTRAINT chk_notif_logs_type
+                    CHECK (type IN ('OTP', 'MEAL_PLAN_SHARE', 'CHECK_IN_REMINDER',
+                                    'PROGRESS_UPDATE', 'BILLING_ALERT', 'PORTAL_INVITE',
+                                    'NEW_MESSAGE', 'FORM_REQUEST', 'HABIT_REMINDER',
+                                    'CLIENT_MESSAGE', 'WORKOUT_REMINDER',
+                                    'PAYMENT_REMINDER', 'PAYMENT_REPORTED'));
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

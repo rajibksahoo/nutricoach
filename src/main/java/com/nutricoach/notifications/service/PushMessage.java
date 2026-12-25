@@ -41,6 +41,17 @@ public record PushMessage(String title, String body, String path, String tag, Du
                 + ". Tap to see how to pay.", "/portal/payments", "payment", Duration.ofHours(12));
     }
 
+    public static PushMessage checkInSent(UUID clientId, String clientName) {
+        return new PushMessage(clientName + " sent a check-in", "Tap to review it.",
+                "/check-ins?client=" + clientId, "check-in-" + clientId, Duration.ofDays(1));
+    }
+
+    /** The path differs from {@link #CHECK_IN}, which asks for a new one: the Android app opens another screen. */
+    public static PushMessage checkInReply(UUID checkInId) {
+        return new PushMessage("Your coach replied to your check-in", "Tap to read it.",
+                "/portal/check-ins?reply=" + checkInId, "check-in-reply", Duration.ofDays(1));
+    }
+
     public static PushMessage paymentReported(UUID clientId, String clientName) {
         return new PushMessage(clientName + " says they've paid", "Check that it arrived, then mark it as paid.",
                 "/clients/" + clientId + "?tab=payments", "payment-" + clientId, Duration.ofDays(1));
