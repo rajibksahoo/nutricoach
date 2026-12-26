@@ -97,6 +97,7 @@ public class ProgramAssignmentService {
         LocalDate startDate = PortalWorkoutService.startDate(a);
         // A workout used on several days stays one workout in the copy, as it is in the original.
         Map<UUID, UUID> copies = new HashMap<>();
+        List<ProgramDay> days = new ArrayList<>();
         for (ProgramDay day : programDayRepository.findByProgramIdOrderByDayNumberAsc(source.getId())) {
             LocalDate date = startDate.plusDays(day.getDayNumber() - 1L);
             UUID workoutId = day.getWorkoutId();
@@ -111,10 +112,12 @@ public class ProgramAssignmentService {
                 }
                 workoutId = copies.get(workoutId);
             }
-            programDayRepository.save(ProgramDay.builder()
+            days.add(ProgramDay.builder()
                     .programId(copy.getId()).dayNumber(day.getDayNumber())
                     .workoutId(workoutId).notes(day.getNotes()).build());
         }
+        // Last, after the workouts they point to: order_inserts writes table by table, in the order each was first used.
+        programDayRepository.saveAll(days);
 
         a.setProgramId(copy.getId());
         return toResponse(assignmentRepository.save(a));
