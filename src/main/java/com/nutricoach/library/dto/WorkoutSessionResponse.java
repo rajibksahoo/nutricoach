@@ -16,6 +16,9 @@ public record WorkoutSessionResponse(
         LocalDate date,
         String notes,
         boolean completed,
+        /** What the client said afterwards. */
+        Integer rating,
+        String clientNote,
         List<SessionSection> sections) {
 
     public record SessionSection(
@@ -41,7 +44,12 @@ public record WorkoutSessionResponse(
             String target,
             Integer reps,
             Integer durationSeconds,
+            /** Already worked out for this client when it follows from their max or their last workout. */
             String weight,
+            /** Where the weight comes from, ready to show. Null when the coach simply set one. */
+            String weightNote,
+            /** The weight is a share of this client's max, which they can type in. */
+            Integer percentOfMax,
             Integer restSeconds,
             String tempo,
             BigDecimal rpe,

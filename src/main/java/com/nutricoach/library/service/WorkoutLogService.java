@@ -196,7 +196,7 @@ public class WorkoutLogService {
         return completions.stream().map(c -> new WorkoutLogResponse(
                 c.getId(), c.getWorkoutId(),
                 workouts.containsKey(c.getWorkoutId()) ? workouts.get(c.getWorkoutId()).getName() : "Workout",
-                c.getWorkoutDate(), c.getCompletedAt(),
+                c.getWorkoutDate(), c.getCompletedAt(), c.getRating(), c.getClientNote(),
                 loggedExercises(plans.getOrDefault(c.getWorkoutId(), List.of()),
                         setsByCompletion.getOrDefault(c.getId(), List.of()), exerciseNames))).toList();
     }

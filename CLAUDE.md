@@ -20,7 +20,7 @@ Coaches pay monthly to manage clients, create meal plans, track progress, and ha
 | API contract | springdoc-openapi → openapi-typescript |
 | Payments | Razorpay (UPI, INR, GST invoicing) |
 | Messaging | MSG91 (OTP) + WATI (WhatsApp Business API) |
-| AI | Spring AI + OpenAI GPT-4o (async job pattern) |
+| AI | OpenAI over plain HTTP (`OpenAiClient`), model set by `OPENAI_MODEL` |
 | Storage | AWS S3 ap-south-1 (Mumbai) |
 | Deploy | Railway (backend) + Vercel (frontend) + GitHub Actions |
 | Rate limiting | bucket4j |
@@ -96,7 +96,7 @@ com.nutricoach
 ├── plans         — Meal plan library (plan with no client) + per-client plans, built-in and coach-owned foods, meals (a food_items row with is_meal, ingredients and a recipe), plan sharing
 ├── library       — Exercises, workouts, sections, programs, templates, assignments/scheduling
 ├── messaging     — Coach ↔ client conversations (inbox), with photos, videos and voice notes uploaded straight to S3
-├── ai            — GPT-4o meal plan generation (async job pattern)
+├── ai            — OpenAI client and meal plan generation (async job pattern)
 ├── progress      — Progress logging, photos (S3), check-ins
 ├── billing       — Razorpay subscriptions, feature gating
 └── notifications — Push (browser, Android) and WATI WhatsApp, reminder schedulers. Clients get push where it is on, WhatsApp otherwise

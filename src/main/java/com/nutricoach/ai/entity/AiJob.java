@@ -51,6 +51,6 @@ public class AiJob extends BaseEntity {
     @Column(name = "completed_at")
     private Instant completedAt;
 
-    public enum JobType { MEAL_PLAN_GENERATION }
+    public enum JobType { MEAL_PLAN_GENERATION, FOOD_PHOTO }
     public enum Status { PENDING, PROCESSING, COMPLETED, FAILED }
 }

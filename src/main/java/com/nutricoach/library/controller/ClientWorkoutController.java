@@ -1,5 +1,8 @@
 package com.nutricoach.library.controller;
 
+import com.nutricoach.library.dto.ExerciseMaxResponse;
+import com.nutricoach.library.dto.SetExerciseMaxRequest;
+import com.nutricoach.library.service.ExerciseMaxService;
 import com.nutricoach.common.response.ApiResponse;
 import com.nutricoach.common.security.SecurityUtils;
 import com.nutricoach.library.dto.ClientScheduledWorkoutResponse;
@@ -19,13 +22,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -41,6 +38,7 @@ public class ClientWorkoutController {
 
     private final PortalWorkoutService portalWorkoutService;
     private final WorkoutLogService workoutLogService;
+    private final ExerciseMaxService exerciseMaxService;
     private final SecurityUtils securityUtils;
 
     @GetMapping
@@ -96,6 +94,15 @@ public class ClientWorkoutController {
         return ResponseEntity.ok(ApiResponse.ok(workoutLogService.history(clientId, coachId, exerciseId)));
     }
 
+    @PutMapping("/exercises/{exerciseId}/max")
+    @Operation(summary = "Type in the most I can lift once", description = "Weights set as a percent of my max follow from it")
+    public ResponseEntity<ApiResponse<ExerciseMaxResponse>> setMax(
+            @PathVariable UUID exerciseId, @Valid @RequestBody SetExerciseMaxRequest request) {
+        UUID clientId = securityUtils.getCurrentClientId();
+        UUID coachId  = securityUtils.getCurrentCoachIdFromToken();
+        return ResponseEntity.ok(ApiResponse.ok(exerciseMaxService.set(clientId, coachId, exerciseId, request.weightKg())));
+    }
+
     @PostMapping("/complete")
     @Operation(summary = "Mark a scheduled workout as completed",
             description = "Marks one of my upcoming or anytime workouts done. Idempotent — "
@@ -105,8 +112,7 @@ public class ClientWorkoutController {
             @Valid @RequestBody CompleteWorkoutRequest request) {
         UUID clientId = securityUtils.getCurrentClientId();
         UUID coachId  = securityUtils.getCurrentCoachIdFromToken();
-        CompletedWorkoutResponse result = portalWorkoutService.complete(
-                clientId, coachId, request.workoutId(), request.date(), request.sets());
+        CompletedWorkoutResponse result = portalWorkoutService.complete(clientId, coachId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(result));
     }
 }

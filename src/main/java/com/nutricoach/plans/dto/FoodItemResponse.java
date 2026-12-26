@@ -20,5 +20,8 @@ public record FoodItemResponse(
         FoodItem.Source source,
         /** Everyday portion, e.g. "roti" = 40 g. Null when the food is normally weighed. */
         String servingUnit,
-        BigDecimal servingGrams
+        BigDecimal servingGrams,
+        /** Null when nobody said. */
+        FoodItem.Diet diet,
+        boolean jain
 ) {}

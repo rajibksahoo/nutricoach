@@ -22,6 +22,7 @@ public record TaskResponse(
         String unit,
         LocalDate dueDate,
         boolean remind,
+        ClientTask.AutoSource autoSource,
         LocalDate startDate,
         List<TaskLogResponse> logs,
         int streak,

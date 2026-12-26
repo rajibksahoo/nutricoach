@@ -36,6 +36,12 @@ public class ClientWorkoutCompletion extends BaseEntity {
     @Column(name = "completed_at", nullable = false)
     private Instant completedAt;
 
+    /** How it felt, 1 to 5. Null until the client says. */
+    private Integer rating;
+
+    @Column(name = "client_note", length = 500)
+    private String clientNote;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 }

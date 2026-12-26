@@ -29,5 +29,8 @@ public record SaveTaskRequest(
         /** Tasks only. */
         LocalDate dueDate,
 
-        boolean remind
+        boolean remind,
+
+        /** Habits with a target only: let the client's phone fill it in. The target is then steps, or hours of sleep. */
+        ClientTask.AutoSource autoSource
 ) {}

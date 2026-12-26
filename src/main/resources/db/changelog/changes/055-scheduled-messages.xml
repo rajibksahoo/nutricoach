@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Messages waiting for their time, written by the coach or taken from their welcome series. -->
+    <changeSet id="055-scheduled-messages" author="nutricoach">
+        <sql>
+            CREATE TABLE scheduled_messages (
+                id         UUID PRIMARY KEY,
+                coach_id   UUID NOT NULL REFERENCES coaches (id),
+                client_id  UUID NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
+                content    VARCHAR(2000) NOT NULL,
+                send_at    TIMESTAMPTZ NOT NULL,
+                source     VARCHAR(10) NOT NULL CHECK (source IN ('COACH', 'WELCOME')),
+                status     VARCHAR(10) NOT NULL CHECK (status IN ('WAITING', 'SENT', 'CANCELLED', 'NOT_SENT')),
+                created_at TIMESTAMPTZ NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL
+            );
+            CREATE INDEX idx_scheduled_messages_due ON scheduled_messages (send_at) WHERE status = 'WAITING';
+            CREATE INDEX idx_scheduled_messages_coach ON scheduled_messages (coach_id, client_id, send_at);
+        </sql>
+        <rollback>
+            <dropTable tableName="scheduled_messages"/>
+        </rollback>
+    </changeSet>
+
+    <!-- What every new client gets, counted from their first sign-in. Off until the coach turns it on. -->
+    <changeSet id="055-welcome-series" author="nutricoach">
+        <sql>
+            CREATE TABLE welcome_messages (
+                id         UUID PRIMARY KEY,
+                coach_id   UUID NOT NULL REFERENCES coaches (id),
+                day        INT NOT NULL CHECK (day BETWEEN 0 AND 90),
+                send_time  TIME NOT NULL,
+                content    VARCHAR(2000) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL,
+                deleted_at TIMESTAMPTZ
+            );
+            CREATE INDEX idx_welcome_messages_coach ON welcome_messages (coach_id) WHERE deleted_at IS NULL;
+            ALTER TABLE coaches ADD COLUMN welcome_series_on BOOLEAN NOT NULL DEFAULT FALSE;
+        </sql>
+        <rollback>
+            <dropColumn tableName="coaches" columnName="welcome_series_on"/>
+            <dropTable tableName="welcome_messages"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

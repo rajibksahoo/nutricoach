@@ -274,7 +274,7 @@ class PortalWorkoutIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String completeBody(UUID workoutId, LocalDate date) throws Exception {
-        return objectMapper.writeValueAsString(new CompleteWorkoutRequest(workoutId, date, null));
+        return objectMapper.writeValueAsString(new CompleteWorkoutRequest(workoutId, date, null, null, null));
     }
 
     @Test

@@ -74,6 +74,8 @@ public class FoodItemService {
         food.setFatPer100g(req.fatPer100g());
         food.setServingUnit(StringUtils.hasText(req.servingUnit()) ? req.servingUnit().trim() : null);
         food.setServingGrams(req.servingGrams());
+        food.setDiet(req.diet());
+        food.setJain(Boolean.TRUE.equals(req.jain()));
         return foodItemMapper.toResponse(foodItemRepository.save(food));
     }
 

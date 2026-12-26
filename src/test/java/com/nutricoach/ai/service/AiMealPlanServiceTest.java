@@ -7,7 +7,6 @@ import com.nutricoach.ai.entity.AiJob;
 import com.nutricoach.ai.repository.AiJobRepository;
 import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;
-import com.nutricoach.common.config.OpenAiProperties;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.plans.entity.MealPlan;
 import com.nutricoach.plans.entity.Meal;
@@ -62,7 +61,7 @@ class AiMealPlanServiceTest {
     private MealPlanService mealPlanService;
 
     @Mock
-    private OpenAiProperties openAiProperties;
+    private OpenAiClient openAi;
 
     @org.mockito.Spy
     private ObjectMapper objectMapper = new ObjectMapper();
@@ -151,7 +150,7 @@ class AiMealPlanServiceTest {
         when(clientRepository.findByIdAndCoachIdAndDeletedAtIsNull(job.getClientId(), job.getCoachId()))
                 .thenReturn(Optional.of(client));
         
-        when(openAiProperties.getApiKey()).thenReturn("local-key");
+        when(openAi.isStub()).thenReturn(true);
         
 
         

@@ -10,14 +10,18 @@ import com.nutricoach.habits.entity.ClientTask;
 import com.nutricoach.habits.entity.ClientTaskLog;
 import com.nutricoach.habits.repository.ClientTaskLogRepository;
 import com.nutricoach.habits.repository.ClientTaskRepository;
+import com.nutricoach.health.dto.HealthDay;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -89,6 +93,7 @@ public class TaskService {
                 .unit(template.getUnit())
                 .dueDate(template.getKind() == ClientTask.Kind.TASK ? req.dueDate() : null)
                 .remind(template.isRemind())
+                .autoSource(template.getAutoSource())
                 .build()).toList());
         return clients.size();
     }
@@ -131,6 +136,36 @@ public class TaskService {
         return respond(coachId, List.of(task)).getFirst();
     }
 
+    /** Fills in habits the phone keeps track of. A higher number the client typed stays. */
+    @Transactional
+    public void fillFromPhone(UUID clientId, UUID coachId, List<HealthDay> days) {
+        LocalDate oldest = LocalDate.now().minusDays(EDITABLE_DAYS);
+        for (ClientTask task : taskRepository.findByCoachIdAndClientIdAndDeletedAtIsNullOrderByCreatedAtAsc(coachId, clientId)) {
+            if (task.getAutoSource() == null) continue;
+            LocalDate start = task.getCreatedAt().atZone(ZoneId.systemDefault()).toLocalDate();
+            Map<LocalDate, ClientTaskLog> logs = logRepository.findByCoachIdAndTaskId(coachId, task.getId()).stream()
+                    .collect(Collectors.toMap(ClientTaskLog::getLogDate, l -> l, (a, b) -> a, HashMap::new));
+            for (HealthDay day : days) {
+                BigDecimal value = fromPhone(task.getAutoSource(), day);
+                if (value == null || value.signum() == 0 || day.date().isBefore(oldest) || day.date().isBefore(start)) continue;
+                ClientTaskLog log = logs.computeIfAbsent(day.date(), date -> ClientTaskLog.builder()
+                        .coachId(coachId).clientId(clientId).taskId(task.getId()).logDate(date).build());
+                if (log.getValue() != null && log.getValue().compareTo(value) >= 0) continue;
+                log.setValue(value);
+                log.setDone(value.compareTo(task.getTargetValue()) >= 0);
+                logRepository.save(log);
+            }
+        }
+    }
+
+    private static BigDecimal fromPhone(ClientTask.AutoSource source, HealthDay day) {
+        return switch (source) {
+            case STEPS -> day.steps() == null ? null : BigDecimal.valueOf(day.steps());
+            case SLEEP -> day.sleepMinutes() == null ? null
+                    : BigDecimal.valueOf(day.sleepMinutes()).divide(BigDecimal.valueOf(60), 1, RoundingMode.HALF_UP);
+        };
+    }
+
     // ─────────────────────────────────────────────────────────────────────
 
     private TaskResponse save(ClientTask task, SaveTaskRequest req) {
@@ -139,6 +174,8 @@ public class TaskService {
         task.setDetails(StringUtils.hasText(req.details()) ? req.details().strip() : null);
         task.setTargetValue(habit ? req.targetValue() : null);
         task.setUnit(habit && req.targetValue() != null && StringUtils.hasText(req.unit()) ? req.unit().strip() : null);
+        task.setAutoSource(habit && req.targetValue() != null ? req.autoSource() : null);
+        if (task.getAutoSource() != null) task.setUnit(task.getAutoSource() == ClientTask.AutoSource.STEPS ? "steps" : "hours");
         task.setDueDate(habit ? null : req.dueDate());
         task.setRemind(req.remind());
         return respond(task.getCoachId(), List.of(taskRepository.saveAndFlush(task))).getFirst();

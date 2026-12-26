@@ -38,6 +38,14 @@ public class WorkoutSectionExercise extends BaseEntity {
     @Column(length = 40)
     private String weight;
 
+    /** Share of each client's one-rep max, in place of a weight. Never together with {@link #increaseKg}. */
+    @Column(name = "percent_of_max")
+    private Integer percentOfMax;
+
+    /** How much to add once every set hit its reps. {@link #weight} is then where the client starts. */
+    @Column(name = "increase_kg")
+    private BigDecimal increaseKg;
+
     /** Seconds down, pause, up, pause: "3-1-1-0". */
     @Column(length = 20)
     private String tempo;

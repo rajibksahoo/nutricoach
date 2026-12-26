@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Steps and sleep the client's phone recorded. -->
+    <changeSet id="056-client-health-days" author="nutricoach">
+        <sql>
+            CREATE TABLE client_health_days (
+                id            UUID PRIMARY KEY,
+                coach_id      UUID NOT NULL REFERENCES coaches (id),
+                client_id     UUID NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
+                day           DATE NOT NULL,
+                steps         INT CHECK (steps BETWEEN 0 AND 200000),
+                sleep_minutes INT CHECK (sleep_minutes BETWEEN 0 AND 1440),
+                created_at    TIMESTAMPTZ NOT NULL,
+                updated_at    TIMESTAMPTZ NOT NULL,
+                CONSTRAINT uq_client_health_days UNIQUE (client_id, day)
+            );
+            CREATE INDEX idx_client_health_days_coach ON client_health_days (coach_id);
+        </sql>
+        <rollback>
+            <dropTable tableName="client_health_days"/>
+        </rollback>
+    </changeSet>
+
+    <!-- A habit that fills itself in from the phone. -->
+    <changeSet id="056-habit-source" author="nutricoach">
+        <sql>
+            ALTER TABLE client_tasks
+                ADD COLUMN auto_source VARCHAR(10) CHECK (auto_source IN ('STEPS', 'SLEEP')),
+                ADD CONSTRAINT chk_client_tasks_auto CHECK (auto_source IS NULL OR (kind = 'HABIT' AND target_value IS NOT NULL));
+        </sql>
+        <rollback>
+            <sql>
+                ALTER TABLE client_tasks DROP CONSTRAINT IF EXISTS chk_client_tasks_auto, DROP COLUMN IF EXISTS auto_source;
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

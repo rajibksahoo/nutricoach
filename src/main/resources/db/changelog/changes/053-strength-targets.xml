@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- A weight worked out for each client: a share of their one-rep max, or a little more each time. -->
+    <changeSet id="053-strength-targets" author="nutricoach">
+        <sql>
+            ALTER TABLE workout_section_exercises
+                ADD COLUMN percent_of_max INT CHECK (percent_of_max BETWEEN 1 AND 120),
+                ADD COLUMN increase_kg NUMERIC(4, 2) CHECK (increase_kg > 0),
+                ADD CONSTRAINT chk_wse_one_rule CHECK (percent_of_max IS NULL OR increase_kg IS NULL);
+        </sql>
+        <rollback>
+            <sql>
+                ALTER TABLE workout_section_exercises
+                    DROP CONSTRAINT IF EXISTS chk_wse_one_rule,
+                    DROP COLUMN IF EXISTS increase_kg,
+                    DROP COLUMN IF EXISTS percent_of_max;
+            </sql>
+        </rollback>
+    </changeSet>
+
+    <!-- A tested max the coach or client typed in. Without one the max is estimated from logged sets. -->
+    <changeSet id="053-client-exercise-maxes" author="nutricoach">
+        <sql>
+            CREATE TABLE client_exercise_maxes (
+                id          UUID PRIMARY KEY,
+                coach_id    UUID NOT NULL REFERENCES coaches (id),
+                client_id   UUID NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
+                exercise_id UUID NOT NULL REFERENCES exercises (id),
+                weight_kg   NUMERIC(6, 2) NOT NULL CHECK (weight_kg > 0),
+                set_on      DATE NOT NULL,
+                created_at  TIMESTAMPTZ NOT NULL,
+                updated_at  TIMESTAMPTZ NOT NULL,
+                deleted_at  TIMESTAMPTZ
+            );
+            CREATE UNIQUE INDEX uq_client_exercise_maxes ON client_exercise_maxes (client_id, exercise_id)
+                WHERE deleted_at IS NULL;
+            CREATE INDEX idx_client_exercise_maxes_coach ON client_exercise_maxes (coach_id);
+        </sql>
+        <rollback>
+            <dropTable tableName="client_exercise_maxes"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

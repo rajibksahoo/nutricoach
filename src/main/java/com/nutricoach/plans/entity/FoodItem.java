@@ -78,6 +78,16 @@ public class FoodItem extends BaseEntity {
     @Column(columnDefinition = "text")
     private String recipe;
 
+    /** Null when nobody said, and then only offered to clients who eat everything. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Diet diet;
+
+    /** Whether Jains eat it: no root vegetables, for example. */
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean jain = false;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -90,4 +100,7 @@ public class FoodItem extends BaseEntity {
     }
 
     public enum Source { IFCT, USDA, CUSTOM }
+
+    /** Strictest first, so a client can eat every food up to their own. */
+    public enum Diet { VEGAN, VEG, EGG, NON_VEG }
 }

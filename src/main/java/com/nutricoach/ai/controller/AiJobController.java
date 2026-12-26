@@ -37,7 +37,7 @@ public class AiJobController {
 
     @PostMapping("/meal-plans/generate")
     @Operation(summary = "Generate meal plan with AI",
-               description = "Submits an async GPT-4o job to generate a 7-day Indian meal plan for the given client. Requires the Professional plan or above (trials included); returns 402 otherwise. Poll GET /api/v1/ai/jobs/{id} for status.")
+               description = "Submits an async job to generate a 7-day Indian meal plan for the given client. Requires the Professional plan or above (trials included); returns 402 otherwise. Poll GET /api/v1/ai/jobs/{id} for status.")
     public ResponseEntity<ApiResponse<AiJobResponse>> generate(
             @Valid @RequestBody GenerateMealPlanRequest request) {
 

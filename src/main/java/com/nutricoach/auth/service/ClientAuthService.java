@@ -7,6 +7,7 @@ import com.nutricoach.client.entity.Client;
 import com.nutricoach.client.repository.ClientRepository;
 import com.nutricoach.common.exception.NutriCoachException;
 import com.nutricoach.common.security.JwtService;
+import com.nutricoach.messaging.service.ScheduledMessageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,6 +31,7 @@ public class ClientAuthService {
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
     private final RateLimiterService rateLimiterService;
+    private final ScheduledMessageService scheduledMessageService;
 
     @Value("${app.msg91.dev-mode:false}")
     private boolean devMode;
@@ -86,7 +88,10 @@ public class ClientAuthService {
                         "No client account found for this number. Ask your coach to add you."));
 
         client.start();
-        if (client.getFirstSignedInAt() == null) client.setFirstSignedInAt(Instant.now());
+        if (client.getFirstSignedInAt() == null) {
+            client.setFirstSignedInAt(Instant.now());
+            scheduledMessageService.startWelcomeSeries(client);
+        }
 
         UUID resolvedCoachId = client.getCoachId();
         String token = jwtService.generateClientToken(phone, client.getId(), resolvedCoachId);
