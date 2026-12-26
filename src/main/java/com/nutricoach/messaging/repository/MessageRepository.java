@@ -109,4 +109,8 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
             @Param("coachId") UUID coachId,
             @Param("clientId") UUID clientId,
             @Param("now") Instant now);
+
+    @Query("SELECT DISTINCT m.clientId FROM Message m WHERE m.coachId = :coachId AND m.createdAt >= :since "
+            + "AND m.senderType = com.nutricoach.messaging.entity.Message.SenderType.COACH")
+    List<UUID> findClientsWrittenToSince(@Param("coachId") UUID coachId, @Param("since") Instant since);
 }

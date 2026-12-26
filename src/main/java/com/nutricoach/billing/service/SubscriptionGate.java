@@ -97,6 +97,13 @@ public class SubscriptionGate {
         });
     }
 
+    /** For AI that every plan includes: only a trial that ended or an unpaid plan stops it. */
+    @Transactional(readOnly = true)
+    public void requireAi(UUID coachId) {
+        requireAccess(coachRepository.findById(coachId)
+                .orElseThrow(() -> NutriCoachException.notFound("Coach not found")));
+    }
+
     /**
      * AI meal-plan generation is a paid feature: it carries a real per-call cost
      * (OpenAI) and it is the reason to buy PROFESSIONAL over STARTER.

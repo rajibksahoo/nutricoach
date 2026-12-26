@@ -134,5 +134,6 @@
     <include file="db/changelog/changes/054-workout-ratings.xml"/>
     <include file="db/changelog/changes/055-scheduled-messages.xml"/>
     <include file="db/changelog/changes/056-health-days.xml"/>
+    <include file="db/changelog/changes/057-ai-coach-tools.xml"/>
 
 </databaseChangeLog>

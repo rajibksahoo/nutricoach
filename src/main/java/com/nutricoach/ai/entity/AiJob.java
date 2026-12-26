@@ -22,7 +22,8 @@ public class AiJob extends BaseEntity {
     @Column(name = "coach_id", nullable = false)
     private UUID coachId;
 
-    @Column(name = "client_id", nullable = false)
+    /** Null for a program, which is written for the library. */
+    @Column(name = "client_id")
     private UUID clientId;
 
     @Enumerated(EnumType.STRING)
@@ -51,6 +52,6 @@ public class AiJob extends BaseEntity {
     @Column(name = "completed_at")
     private Instant completedAt;
 
-    public enum JobType { MEAL_PLAN_GENERATION, FOOD_PHOTO }
+    public enum JobType { MEAL_PLAN_GENERATION, FOOD_PHOTO, PROGRAM_DRAFT, CHECK_IN_REPLY }
     public enum Status { PENDING, PROCESSING, COMPLETED, FAILED }
 }

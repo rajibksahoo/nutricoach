@@ -9,6 +9,10 @@ spring:
       ddl-auto: validate          # Liquibase owns the schema — Hibernate only validates
     open-in-view: false
     show-sql: false
+    properties:
+      hibernate:
+        jdbc.batch_size: 50         # as in production, where it changes the order rows are written in
+        order_inserts: true
   liquibase:
     enabled: true
     contexts: test                # no demo data
