@@ -251,6 +251,9 @@ These are not known failures. They are things nobody has ever seen work.
 - **Food photos.** Local runs return a canned answer and send nothing. With a real key, try ten
   plates you have weighed (dal, sabzi, biryani, a thali) before telling clients about it, and look at the
   cost per photo in OpenAI's dashboard. The same key now runs meal plan generation on GPT-6 Luna, so generate a plan too.
+- **AI programs and suggested replies.** Local runs return a canned answer. With a real key, paste three real plans
+  (one messy, one of 12 weeks) and compare every exercise, set and week with the original. Then ask for replies to ten
+  check-ins, with one that mentions pain and one in Hindi or Hinglish: no medical advice, nothing made up.
 - **Barcode scanning with a camera.** Typing the number under the barcode was checked against the live
   Open Food Facts; pointing a phone at a pack was not. Try the web portal and the Android app.
 - **Steps and sleep from a real phone.** On the emulator, which has no steps or sleep, only turning it on and

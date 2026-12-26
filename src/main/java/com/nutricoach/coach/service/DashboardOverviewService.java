@@ -84,10 +84,11 @@ public class DashboardOverviewService {
     private static final int PRIORITY_UNANSWERED_MESSAGE = 1;
     private static final int PRIORITY_CHECKIN_TO_REVIEW  = 2;
     private static final int PRIORITY_PAYMENT_DUE        = 3;
-    private static final int PRIORITY_OVERDUE_CHECKIN    = 4;
-    private static final int PRIORITY_PLAN_EXPIRING      = 5;
-    private static final int PRIORITY_NO_MEAL_PLAN       = 6;
-    private static final int PRIORITY_NEW_CLIENT         = 7;
+    private static final int PRIORITY_SLIPPING           = 4;
+    private static final int PRIORITY_OVERDUE_CHECKIN    = 5;
+    private static final int PRIORITY_PLAN_EXPIRING      = 6;
+    private static final int PRIORITY_NO_MEAL_PLAN       = 7;
+    private static final int PRIORITY_NEW_CLIENT         = 8;
 
     private final CoachRepository coachRepository;
     private final ClientRepository clientRepository;
@@ -102,6 +103,7 @@ public class DashboardOverviewService {
     private final WorkoutRepository workoutRepository;
     private final SubscriptionGate subscriptionGate;
     private final ClientPaymentRepository paymentRepository;
+    private final SlippingClients slippingClients;
 
     @Transactional(readOnly = true)
     public DashboardOverviewResponse getOverview(UUID coachId) {
@@ -159,6 +161,14 @@ public class DashboardOverviewService {
                             : amount + " overdue by " + late + (late == 1 ? " day" : " days"),
                     p.getName(),
                     reported ? p.getReportedAt() : p.getDueOn().atStartOfDay(zone).toInstant()));
+        }
+
+        // ── Clients who miss workouts or went quiet ──────────────────────────
+        List<SlippingClients.Slipping> slipping = slippingClients.find(coachId, clients, today, zone);
+        for (SlippingClients.Slipping s : slipping) {
+            Client c = s.client();
+            queue.add(new ActionItem("SLIPPING", PRIORITY_SLIPPING, c.getId(), c.getName(), c.getPhone(),
+                    c.getStatus().name(), s.title(), s.detail(), s.lastActive(), s.message()));
         }
 
         // ── Overdue check-ins ────────────────────────────────────────────────
@@ -253,6 +263,7 @@ public class DashboardOverviewService {
                 countByStatus(clients, Client.Status.INACTIVE),
                 unread.size(),
                 toReview.size(),
+                slipping.size(),
                 overdueCheckIns,
                 needingPlan.size(),
                 expiring.size(),
@@ -394,7 +405,7 @@ public class DashboardOverviewService {
     private static ActionItem action(int priority, String type, Client c,
                                      String title, String detail, Instant occurredAt) {
         return new ActionItem(type, priority, c.getId(), c.getName(), c.getPhone(),
-                c.getStatus().name(), title, detail, occurredAt);
+                c.getStatus().name(), title, detail, occurredAt, null);
     }
 
     private static long countByStatus(List<Client> clients, Client.Status status) {

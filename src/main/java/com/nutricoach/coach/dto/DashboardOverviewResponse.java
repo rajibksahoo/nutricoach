@@ -26,6 +26,8 @@ public record DashboardOverviewResponse(
             long unansweredMessages,
             /** Sent by clients and not reviewed yet. */
             long checkInsToReview,
+            /** Active clients who miss workouts or went quiet, and heard nothing from the coach for 3 days. */
+            long slippingClients,
             /** Active clients with no check-in inside the reminder window. */
             long overdueCheckIns,
             long clientsNeedingPlan,
@@ -38,10 +40,11 @@ public record DashboardOverviewResponse(
     /**
      * One row of the prioritised action queue.
      *
-     * @param type one of UNANSWERED_MESSAGE, CHECKIN_TO_REVIEW, PAYMENT_DUE, OVERDUE_CHECKIN,
-     *             PLAN_EXPIRING, NO_MEAL_PLAN, NEW_CLIENT
+     * @param type one of UNANSWERED_MESSAGE, CHECKIN_TO_REVIEW, PAYMENT_DUE, SLIPPING,
+     *             OVERDUE_CHECKIN, PLAN_EXPIRING, NO_MEAL_PLAN, NEW_CLIENT
      * @param priority lower sorts first
      * @param occurredAt when the item started waiting — the queue is oldest-first within a priority
+     * @param suggestedMessage a first message to the client for the coach to change. Only for SLIPPING.
      */
     public record ActionItem(
             String type,
@@ -52,7 +55,8 @@ public record DashboardOverviewResponse(
             String clientStatus,
             String title,
             String detail,
-            Instant occurredAt
+            Instant occurredAt,
+            String suggestedMessage
     ) {}
 
     public record Today(

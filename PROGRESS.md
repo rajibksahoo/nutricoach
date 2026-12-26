@@ -383,17 +383,17 @@ Before the first beta coaches:
 
 During the beta, before the public launch:
 
-4. **AI program builder: 33.** Typed text first.
-5. **AI check-in summary and draft reply: 40.** Builds on 36.
-6. **Clients who are slipping: 37.**
+4. ~~AI program builder: 33.~~ Built, see `docs/designs/2026-12-26-ai-coach-tools.md`.
+5. ~~AI check-in summary and draft reply: 40.~~ Built, same note.
+6. ~~Clients who are slipping: 37.~~ Built, same note.
 7. **Coach's logo and colours: 23**, together with the pricing change below.
 8. **Data export: 41.**
 
 After launch: 42, 22, 43. Move 22 up if the first coaches train people in person and sell session packs. Wait until
 coaches ask: 26, 29 and everything under "Later". Built 2026-12-26, ahead of this order: 17, 18, 19, 20, 24, 25, 28, 34.
 
-**Pricing, with 23:** every feature on every plan, with a monthly AI allowance that grows with the plan. Today AI is
-blocked on Starter, so the coaches most likely to try the product never see it.
+**Pricing, with 23:** every feature on every plan, with a monthly AI allowance that grows with the plan. Today AI meal
+plans are blocked on Starter. AI programs and replies are on every plan with a daily limit until then.
 
 **Start now, they take weeks of waiting:** the outside approvals and accounts in `GO-LIVE.md`.
 
@@ -436,9 +436,9 @@ outweigh this list.
 - [x] **38. Workouts without internet.** They open, can be logged and finished with no signal, and are sent later. Web portal and Android.
 - [x] **39. Exercise swap.** The client picks another exercise for the same muscles when a machine is taken or it hurts, and the coach sees what was done instead.
 - [x] **36. Check-in review.** One queue of submitted check-ins with the answers, weight change, photos and workouts done. The coach replies and the next one opens. The client gets a notification about the reply, but not on WhatsApp.
-- [ ] **37. Clients who are slipping.** The dashboard points out missed workouts and clients who have gone quiet, with a message one tap away. Today only the client sees their missed workouts.
-- [ ] **33. AI program builder.** The coach types or pastes a plan in their own words and gets a program to correct. (Was: a workout from pasted text.)
-- [ ] **40. AI check-in summary and draft reply.** Inside check-in review; the coach edits and sends. Needs 36.
+- [x] **37. Clients who are slipping.** The dashboard points out clients who missed at least 2 workouts and half their plan in 7 days, or did nothing for 7 days. "Message" opens the chat with a draft. Hidden for 3 days after any message from the coach. Web only.
+- [x] **33. AI program builder.** The coach types or pastes a plan in their own words and gets a program to correct before anything is saved. Text only, up to 12 weeks, 10 a day. Not tried with a real OpenAI key yet.
+- [x] **40. AI check-in summary and draft reply.** Inside check-in review, only when the coach asks; the coach edits and sends. 50 a day. Not tried with a real OpenAI key yet.
 - [ ] **41. Data export.** A coach can take their clients and history with them.
 - [x] **17. Food logging by clients.** Tick off planned meals, add anything else by search or by typing it in. The coach sees each day against the plan in the Food Journal tab. Web portal and Android.
 - [x] **18. Food swaps.** The client swaps a planned food for a similar one with about the same calories, for that day only. Foods without a diet mark are never offered to a client with a diet restriction. Allergies are only a reminder.

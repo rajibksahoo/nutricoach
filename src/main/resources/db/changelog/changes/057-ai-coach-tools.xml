@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!-- A program is written for the library, so its job has no client. -->
+    <changeSet id="057-ai-coach-tools" author="nutricoach">
+        <sql>
+            ALTER TABLE ai_jobs ALTER COLUMN client_id DROP NOT NULL;
+            ALTER TABLE ai_jobs DROP CONSTRAINT IF EXISTS chk_ai_jobs_type;
+            ALTER TABLE ai_jobs ADD CONSTRAINT chk_ai_jobs_type
+                CHECK (job_type IN ('MEAL_PLAN_GENERATION', 'FOOD_PHOTO', 'PROGRAM_DRAFT', 'CHECK_IN_REPLY'));
+        </sql>
+        <rollback>
+            <sql>
+                DELETE FROM ai_jobs WHERE job_type IN ('PROGRAM_DRAFT', 'CHECK_IN_REPLY');
+                ALTER TABLE ai_jobs DROP CONSTRAINT IF EXISTS chk_ai_jobs_type;
+                ALTER TABLE ai_jobs ADD CONSTRAINT chk_ai_jobs_type
+                    CHECK (job_type IN ('MEAL_PLAN_GENERATION', 'FOOD_PHOTO'));
+                ALTER TABLE ai_jobs ALTER COLUMN client_id SET NOT NULL;
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
